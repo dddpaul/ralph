@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-11-16T06:00:00Z'
-updated_date: '2026-11-29T10:50:40Z'
+updated_date: '2026-11-29T11:01:34Z'
 labels: []
 dependencies: []
 priority: low
@@ -78,4 +78,10 @@ Commit: `eea1352` - task-346: clarify the Obsidian upgrade step wording
 Review 1 (abe8da4): CHANGES REQUESTED. The diff meets all five AC; the minor wording point is fixed in the next commit. BLOCKER outside this branch: R-INFRA-6 flags the unpushed owner commit 0d6ed47 'Add task-346 and task-347' on master (no 'task-N: ' subject prefix, not covered by a Review: APPROVED note). The branch cannot clear it. Owner decision: reword 0d6ed47 before pushing (e.g. 'task-346: add task-346 and task-347') or move master_provenance_since in .claude/task-reviewer.conf to 0d6ed47. Then re-run task-reviewer, and if APPROVED, finish Done + merge (bump-version --auto, merge --no-ff, --tag). Task left In Progress, not merged.
 
 Review 2 (f3afe6b): CHANGES REQUESTED, the same single blocker. All five AC are met (pytest 1613 passed / 4 skipped, ruff clean, the 6 new tests pass). R-INFRA-6 still flags master commit 0d6ed47 'Add task-346 and task-347': its subject has no task-N: prefix. Needs an owner action, which this branch cannot take: reword 0d6ed47 (e.g. 'task-346: add task-346 and task-347') and rebase task-346, or move master_provenance_since in .claude/task-reviewer.conf to 0d6ed47. Then re-run task-reviewer and, if APPROVED, finish Done and merge. Task left In Progress, not merged.
+
+Commit: `c4184f0` - task-346: point the Mixed-type note at step 3.9 and say the Obsidian upgrade step needs no devcontainer
+
+Rebased onto beab5cd (master's task-file commit, reworded from 0d6ed47 to carry the task-346: prefix that R-INFRA-6 requires). Old -> new SHAs: abe8da4 -> 67f220f, eea1352 -> aff6600, f3afe6b -> 2aaa628, d2e4c8e -> e1291df. master-provenance.sh on master: ok beab5cd task-file commit.
+
+Review 3 (e1291df): CHANGES REQUESTED. B1: SKILL.md:102 said the Obsidian config is step 3.8; fixed to step 3.9. M2: the U4 Obsidian step now says it applies with or without .devcontainer/. B2: AC #4 full suite on e1291df: uv run ruff check . -> All checks passed; uv run pytest -q -> 1606 passed, 8 skipped, 3 failed inside the macOS sandbox (pty, /bin/ps, mktemp in /tmp denied). Those three run outside the sandbox: uv run pytest -q plugins/ralph/skills/ralph-run/tests/test_claims.py::test_the_delegated_holder_claims_inside_the_container tests/python/test_shared_backlog_enable.py::test_enable_asks_once_for_the_holder_on_a_terminal tests/python/test_shared_backlog_recovery.py::test_recovery_suite_passes -> 3 passed.
 <!-- SECTION:NOTES:END -->
