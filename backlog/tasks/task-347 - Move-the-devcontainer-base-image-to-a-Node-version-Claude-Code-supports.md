@@ -4,7 +4,7 @@ title: Move the devcontainer base image to a Node version Claude Code supports
 status: In Progress
 assignee: []
 created_date: '2026-11-29T09:42:29Z'
-updated_date: '2026-11-29T11:10:26Z'
+updated_date: '2026-11-29T11:19:22Z'
 labels: []
 dependencies: []
 priority: medium
@@ -109,4 +109,8 @@ Rebased onto 7af773f (master after the TASK-346 merge, v0.25.15; master's task-f
 
 Host build for AC #3/#4 (macOS, Docker buildx, aarch64), run from the steps above with the files from the task-347 branch assembled into a scratch context: docker build --progress=plain --build-arg CLAUDE_CODE_VERSION=2.1.283 --build-arg UV_VERSION=0.12.19 -t ralph-t347-docs <ctx> -> build exit=0; grep -c EBADENGINE build.log -> 0. The npm step printed no engine warning. It printed 'npm warn install-scripts 1 package has install scripts not yet covered by allowScripts: @anthropic-ai/claude-code@2.1.283 (postinstall: node install.cjs)'. That is npm 11's allowScripts notice, not an engine warning, and the install is complete: bin/claude.exe is the native ELF aarch64 binary, hard-linked (link count 2) from the claude-code-linux-arm64 optional package, not the placeholder stub. The only other build warning is the pre-existing InvalidDefaultArgInFrom on the uv-bin stage (UV_VERSION has no default; it is always passed).
 docker run --rm ralph-t347-docs sh -c 'node --version; claude --version; uv --version; python3 -c "" && echo python3-ok' -> node v24.22.3 (npm 11.19.1); claude 2.1.283 (Claude Code); uv 0.12.19 (aarch64-unknown-linux-musl); python3-ok.
+
+Commit: `728c85f` - task-347: tie the EBADENGINE warning to a Node major below 22 and name the devcontainer.json fix
+
+Review at a671e36: CHANGES REQUESTED. B1: the detector flags any major below the shipped 24, but U3, the U4 prompt and the U5 gloss said every flagged base means EBADENGINE and an unsupported Node, which is false for node:22/23 (Claude Code declares engines.node >=22.0.0). Reworded all three to 'older than the shipped node:24-bookworm; below Node 22 also EBADENGINE / unsupported Node', pinned by test_skill_md_ties_ebadengine_to_a_major_below_22. M1: 'If the project already applied this fix by hand' now names 'the devcontainer.json fix above', since the new Node offer sits right before it. M2: pre_347_base() skips with a message when 4d58917 is not in the clone, like the sibling early-claude-arg test. M3: the missing rebase mapping is 1117314 -> ed906b0. Full suite on a671e36: ruff clean; pytest 1651 passed, 9 skipped, 3 failed inside the macOS sandbox only.
 <!-- SECTION:NOTES:END -->
