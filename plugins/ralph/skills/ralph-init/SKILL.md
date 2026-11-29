@@ -99,7 +99,7 @@ Ask with lettered options for quick answers (e.g. "0A, 1A, 2C, 3B, 4A"):
 **Project type behavior:**
 - **Code (0A):** All questions apply as normal.
 - **Documentation (0B):** Skip Q1 and Q2. Language defaults to `docs` (Python + Node.js runtime). Quality checks are N/A — leave Build/Lint/Test empty or mark as N/A in CLAUDE.md.
-- **Mixed (0C):** All questions apply. In step 3.6, use the language from Q1 for Dockerfile assembly. Obsidian config (step 3.8) is also generated.
+- **Mixed (0C):** All questions apply. In step 3.6, use the language from Q1 for Dockerfile assembly. Obsidian config (step 3.9) is also generated.
 
 ---
 
@@ -939,7 +939,7 @@ Run this offer last among the Dockerfile patches, so its `diff -u` shows only th
 
 In the same case — and only then, since a project without `.devcontainer/` never gets the mountpoint — append `.venv/` to `.gitignore` if absent: the overlay creates an empty `.venv/` directory in the project root even for non-Python projects. `.gitignore` is skipped by the U2 status table (append-only, never diffed), so this step is the one place the entry gets added on upgrade; when it fires, label the file `skipped (append-only; .venv/ appended)` in the U5 summary instead of the plain `skipped (append-only)`.
 
-**Obsidian per-machine settings on upgrade:** projects bootstrapped before TASK-346 do not ignore `.obsidian/appearance.json` (theme, fonts, CSS snippet toggles) or `.obsidian/core-plugins.json` (which core plugins are on), which Obsidian writes per machine, so both show up untracked once the vault is opened. When the project has an `.obsidian/` directory, append each of the two lines that is absent from `.gitignore` — never a duplicate. Like the `.venv/` step above, this is the one place the entries get added on upgrade; when it appends at least one line, label the file `skipped (append-only; obsidian settings appended)` in the U5 summary. When both this step and the `.venv/` step fire, join them in one label: `skipped (append-only; .venv/ appended; obsidian settings appended)`.
+**Obsidian per-machine settings on upgrade:** projects bootstrapped before TASK-346 do not ignore `.obsidian/appearance.json` (theme, fonts, CSS snippet toggles) or `.obsidian/core-plugins.json` (which core plugins are on), which Obsidian writes per machine, so both show up untracked once the vault is opened. When the project has an `.obsidian/` directory, with or without `.devcontainer/`, append each of the two lines that is absent from `.gitignore` — never a duplicate. Like the `.venv/` step above, this is the one place the entries get added on upgrade; when it appends at least one line, label the file `skipped (append-only; obsidian settings appended)` in the U5 summary. When both this step and the `.venv/` step fire, join them in one label: `skipped (append-only; .venv/ appended; obsidian settings appended)`.
 
 ---
 
