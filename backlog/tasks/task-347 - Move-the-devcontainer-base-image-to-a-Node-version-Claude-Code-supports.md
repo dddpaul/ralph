@@ -4,7 +4,7 @@ title: Move the devcontainer base image to a Node version Claude Code supports
 status: In Progress
 assignee: []
 created_date: '2026-11-29T09:42:29Z'
-updated_date: '2026-11-29T11:19:22Z'
+updated_date: '2026-11-29T11:27:05Z'
 labels: []
 dependencies: []
 priority: medium
@@ -113,4 +113,8 @@ docker run --rm ralph-t347-docs sh -c 'node --version; claude --version; uv --ve
 Commit: `728c85f` - task-347: tie the EBADENGINE warning to a Node major below 22 and name the devcontainer.json fix
 
 Review at a671e36: CHANGES REQUESTED. B1: the detector flags any major below the shipped 24, but U3, the U4 prompt and the U5 gloss said every flagged base means EBADENGINE and an unsupported Node, which is false for node:22/23 (Claude Code declares engines.node >=22.0.0). Reworded all three to 'older than the shipped node:24-bookworm; below Node 22 also EBADENGINE / unsupported Node', pinned by test_skill_md_ties_ebadengine_to_a_major_below_22. M1: 'If the project already applied this fix by hand' now names 'the devcontainer.json fix above', since the new Node offer sits right before it. M2: pre_347_base() skips with a message when 4d58917 is not in the clone, like the sibling early-claude-arg test. M3: the missing rebase mapping is 1117314 -> ed906b0. Full suite on a671e36: ruff clean; pytest 1651 passed, 9 skipped, 3 failed inside the macOS sandbox only.
+
+Commit: `7e43f5f` - task-347: point the by-hand base fix at the shipped Node major
+
+Review at d527b5e: CHANGES REQUESTED, B1 (R12): U4 step 2's by-hand fix allowed 'another Node 22+ tag', but U2 flags any major below the shipped 24, so a 22/23 tag stays 'outdated node base, patch by hand' on every later run. It now says 'another tag of Node 24 or newer, the shipped major', and that a 22/23 tag clears EBADENGINE but U2 keeps reporting it; pinned in test_skill_md_ties_ebadengine_to_a_major_below_22. Full suite on d527b5e: ruff clean; pytest 1652 passed, 9 skipped, 3 failed inside the macOS sandbox only.
 <!-- SECTION:NOTES:END -->
