@@ -74,12 +74,15 @@ def write(tmp_path: Path, text: str) -> Path:
 
 
 def pre_347_base() -> str:
-    return subprocess.run(
+    result = subprocess.run(
         ["git", "-C", str(REPO_ROOT), "show", f"{PRE_347_REV}:{BASE_PATH}"],
         capture_output=True,
         text=True,
-        check=True,
-    ).stdout
+        check=False,
+    )
+    if result.returncode != 0:
+        pytest.skip(f"{PRE_347_REV} not in this clone: {result.stderr.strip()}")
+    return result.stdout
 
 
 def test_template_base_is_node_24_bookworm() -> None:
@@ -201,6 +204,19 @@ def test_skill_md_runs_the_detector_on_upgrade() -> None:
     ):
         assert label in u5, label
     assert "sudoers, node base" in u5
+
+
+def test_skill_md_ties_ebadengine_to_a_major_below_22() -> None:
+    # The detector flags any major below the shipped one, but only a major
+    # below 22 trips Claude Code's engines.node >=22.0.0.
+    upgrade = _upgrade_section()
+    u3 = upgrade[upgrade.index("### U3") : upgrade.index("### U4")]
+    u4 = upgrade[upgrade.index("### U4") : upgrade.index("### U5")]
+    u5 = upgrade[upgrade.index("### U5") :]
+    assert "When its major is below 22" in u3
+    assert "(below Node 22, npm also warns EBADENGINE)" in u4
+    assert "below Node 22, Claude Code also runs on a Node it does not support" in u5
+    assert "Claude Code still runs on a Node it does not support" not in upgrade
 
 
 def test_skill_md_no_longer_describes_node_20_as_the_template_base() -> None:
