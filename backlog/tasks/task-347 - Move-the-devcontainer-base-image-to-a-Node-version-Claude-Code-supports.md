@@ -1,10 +1,10 @@
 ---
 id: TASK-347
 title: Move the devcontainer base image to a Node version Claude Code supports
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-29T09:42:29Z'
-updated_date: '2026-11-29T09:50:37Z'
+updated_date: '2026-11-29T10:39:32Z'
 labels: []
 dependencies: []
 priority: medium
@@ -66,17 +66,42 @@ If anything is unclear or any check fails: STOP and ask the user. Do NOT start w
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 grep -n '^FROM node:' plugins/ralph/skills/ralph-init/templates/devcontainer/Dockerfile.base shows a Node 22 or newer tag that names its Debian suite, and no FROM node:20 remains in Dockerfile.base
-- [ ] #2 For each language fragment (node, python, go, docs) the Dockerfile assembled from Dockerfile.base passes stale-runtime-copy.sh check, floating-uv-copy.sh check, early-claude-arg.sh check and broad-sudoers-chown.sh check
+- [x] #1 grep -n '^FROM node:' plugins/ralph/skills/ralph-init/templates/devcontainer/Dockerfile.base shows a Node 22 or newer tag that names its Debian suite, and no FROM node:20 remains in Dockerfile.base
+- [x] #2 For each language fragment (node, python, go, docs) the Dockerfile assembled from Dockerfile.base passes stale-runtime-copy.sh check, floating-uv-copy.sh check, early-claude-arg.sh check and broad-sudoers-chown.sh check
 - [ ] #3 docker build of the assembled docs Dockerfile with --build-arg CLAUDE_CODE_VERSION and --build-arg UV_VERSION taken from templates/devcontainer/devcontainer.json exits 0 and its npm step prints no EBADENGINE line; the command and its result are recorded in the task notes
 - [ ] #4 In that built image node --version reports v22 or newer, claude --version matches CLAUDE_CODE_VERSION, uv --version matches UV_VERSION and python3 -c '' exits 0; outputs recorded in the task notes
-- [ ] #5 Upgrade mode reports a project Dockerfile that still says FROM node:20 as an outdated base in U2/U3 and offers a confirm-only patch or names the by-hand fix in U5, covered by a test under tests/python/
-- [ ] #6 SKILL.md no longer describes the current template base as node:20, and uv run ruff check . and uv run pytest pass
-- [ ] #7 grep -n '^FROM node:' plugins/ralph/skills/ralph-init/templates/devcontainer/Dockerfile.base prints exactly FROM node:24-bookworm
+- [x] #5 Upgrade mode reports a project Dockerfile that still says FROM node:20 as an outdated base in U2/U3 and offers a confirm-only patch or names the by-hand fix in U5, covered by a test under tests/python/
+- [x] #6 SKILL.md no longer describes the current template base as node:20, and uv run ruff check . and uv run pytest pass
+- [x] #7 grep -n '^FROM node:' plugins/ralph/skills/ralph-init/templates/devcontainer/Dockerfile.base prints exactly FROM node:24-bookworm
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Owner decision (2026-11-29): the base is node:24-bookworm (Node 24 is supported until 2028-04-30, Node 22 only until 2027-04-30; bookworm keeps the apt package set projects install today). The upgrade check/patch moves a project's base to the same tag. AC #3 and #4 need docker build, which the Ralph devcontainer cannot run: leave them unchecked, do not mark the task Done or merge, and write the exact host build steps in the notes (as TASK-272 did); the host runs them, then Done + Merge step 6.
+
+Plan: Dockerfile.base FROM node:24-bookworm; new scripts/outdated-node-base.sh check|patch (last FROM is node:<major> below the shipped major -> outdated; patch swaps in the shipped ref keeping flags/AS; exit 3 on a suffix other than the shipped suite); SKILL.md Init 'Node base' note, U2 fifth check + status, U3 bullet and pending-work list, U4 'Outdated Node base on upgrade' offer (re-runs stale-runtime-copy check on the patched file), U5 labels and join order; tests/python/test_upgrade_outdated_node_base.py; fix the one stale-runtime test that rewrote node:20 to node:20-bookworm.
+
+Commit: `1117314` - task-347: move the devcontainer base to node:24-bookworm and offer the move on upgrade
+
+Commit: `d174ccb` - task-347: word the U2 outdated-base check against the shipped major
+
+Host build steps for AC #3/#4 (the Ralph devcontainer cannot run docker build). From the repo root on the task-347 branch, in bash:
+
+D=plugins/ralph/skills/ralph-init/templates/devcontainer
+mkdir -p /tmp/t347 && cp $D/init-firewall.sh /tmp/t347/
+awk -v s="$D/lang/Dockerfile.lang.docs" -v i="$D/lang/Dockerfile.install.docs" '/^\{\{LANGUAGE_STAGE\}\}$/{while((getline l<s)>0)print l;next} /^\{\{LANGUAGE_INSTALL\}\}$/{while((getline l<i)>0)print l;next} {print}' $D/Dockerfile.base > /tmp/t347/Dockerfile
+CC=$(sed -n 's/.*"CLAUDE_CODE_VERSION": "\(.*\)".*/\1/p' $D/devcontainer.json)   # 2.1.283
+UV=$(sed -n 's/.*"UV_VERSION": "\(.*\)".*/\1/p' $D/devcontainer.json)            # 0.12.19
+docker build --progress=plain --build-arg CLAUDE_CODE_VERSION=$CC --build-arg UV_VERSION=$UV -t ralph-t347-docs /tmp/t347 2>&1 | tee /tmp/t347/build.log; echo "build exit=${PIPESTATUS[0]}"   # AC #3: expect 0
+grep -c EBADENGINE /tmp/t347/build.log   # AC #3: expect 0
+docker run --rm ralph-t347-docs sh -c 'node --version; claude --version; uv --version; python3 -c "" && echo python3-ok'   # AC #4: v24.x, 2.1.283, uv 0.12.19, python3-ok
+
+The assembly was dry-run in the container: the assembled docs Dockerfile has no placeholders left, its last FROM is node:24-bookworm, and all five upgrade detectors exit 0 on it. Record the outputs here, check AC #3/#4, then Done + Merge step 6 (bump-version --auto, merge --no-ff, --tag).
+
+Follow-up: this repo's own live .devcontainer/Dockerfile still says FROM node:20 (line 28). It was left alone on purpose because the task scope is the template and the upgrade path, and changing it means rebuilding the container this runs in. Move it with outdated-node-base.sh patch .devcontainer/Dockerfile (or by hand to node:24-bookworm) and rebuild on the host.
+
+Review: APPROVED d174ccb083e5adedb400b37f527b6d62c5b7e20d
+
+Status: AC #1, #2, #5, #6, #7 checked. AC #3/#4 are waiting on the host docker build above. Task left In Progress, not merged, per the owner decision. Merge blocker carried over from TASK-346: master's unpushed owner commit 0d6ed47 'Add task-346 and task-347' has no task-N: prefix, which trips R-INFRA-6 before any push.
 <!-- SECTION:NOTES:END -->
