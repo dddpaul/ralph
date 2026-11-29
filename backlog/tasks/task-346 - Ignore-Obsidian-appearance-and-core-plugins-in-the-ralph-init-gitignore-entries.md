@@ -3,10 +3,10 @@ id: TASK-346
 title: >-
   Ignore Obsidian appearance and core-plugins in the ralph-init gitignore
   entries
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-16T06:00:00Z'
-updated_date: '2026-11-29T09:50:36Z'
+updated_date: '2026-11-29T10:16:52Z'
 labels: []
 dependencies: []
 priority: low
@@ -57,15 +57,23 @@ If anything is unclear or any check fails: STOP and ask the user. Do NOT start w
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 grep -n 'obsidian/appearance.json' plugins/ralph/skills/ralph-init/SKILL.md finds the line inside the step 3.9 Obsidian .gitignore block
-- [ ] #2 grep -n 'obsidian/core-plugins.json' plugins/ralph/skills/ralph-init/SKILL.md finds the line inside the step 3.9 Obsidian .gitignore block
-- [ ] #3 The block still lists .obsidian/workspace.json, .obsidian/workspace-mobile.json, .obsidian/plugins/ and .obsidian/community-plugins.json, and does not list app.json, hotkeys.json or snippets/
-- [ ] #4 uv run pytest passes
-- [ ] #5 Upgrade Mode U4 in plugins/ralph/skills/ralph-init/SKILL.md appends .obsidian/appearance.json and .obsidian/core-plugins.json to .gitignore when the project has .obsidian/ and the line is absent (never a duplicate), and U5 names the outcome in the .gitignore label; a test under tests/python/ pins the step
+- [x] #1 grep -n 'obsidian/appearance.json' plugins/ralph/skills/ralph-init/SKILL.md finds the line inside the step 3.9 Obsidian .gitignore block
+- [x] #2 grep -n 'obsidian/core-plugins.json' plugins/ralph/skills/ralph-init/SKILL.md finds the line inside the step 3.9 Obsidian .gitignore block
+- [x] #3 The block still lists .obsidian/workspace.json, .obsidian/workspace-mobile.json, .obsidian/plugins/ and .obsidian/community-plugins.json, and does not list app.json, hotkeys.json or snippets/
+- [x] #4 uv run pytest passes
+- [x] #5 Upgrade Mode U4 in plugins/ralph/skills/ralph-init/SKILL.md appends .obsidian/appearance.json and .obsidian/core-plugins.json to .gitignore when the project has .obsidian/ and the line is absent (never a duplicate), and U5 names the outcome in the .gitignore label; a test under tests/python/ pins the step
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Owner decision (2026-11-29): add the upgrade step too. The Out-of-scope claim that the ralph-init upgrade path picks the lines up is wrong: U2 skips .gitignore as append-only, and upgrade appends a line only where a U4 step does it explicitly (the .venv/ step in Upgrade Mode U4). So U4 gets a step, in that same shape, that appends .obsidian/appearance.json and .obsidian/core-plugins.json to .gitignore in a project that has .obsidian/, only when each line is absent; U5 labels .gitignore accordingly. See AC #5.
+
+Plan: add the two lines to the step 3.9 block; add a U4 'Obsidian per-machine settings on upgrade' step after the .venv/ step (append each absent line when .obsidian/ exists) and a U5 label; pin both in tests/python/test_obsidian_gitignore_entries.py. No template copy of the block exists (grep community-plugins under templates/ and .claude/ finds nothing).
+
+Commit: `abe8da4` - task-346: ignore Obsidian appearance and core-plugins settings on init and upgrade
+
+Commit: `eea1352` - task-346: clarify the Obsidian upgrade step wording
+
+Review 1 (abe8da4): CHANGES REQUESTED. The diff meets all five AC; the minor wording point is fixed in the next commit. BLOCKER outside this branch: R-INFRA-6 flags the unpushed owner commit 0d6ed47 'Add task-346 and task-347' on master (no 'task-N: ' subject prefix, not covered by a Review: APPROVED note). The branch cannot clear it. Owner decision: reword 0d6ed47 before pushing (e.g. 'task-346: add task-346 and task-347') or move master_provenance_since in .claude/task-reviewer.conf to 0d6ed47. Then re-run task-reviewer, and if APPROVED, finish Done + merge (bump-version --auto, merge --no-ff, --tag). Task left In Progress, not merged.
 <!-- SECTION:NOTES:END -->
