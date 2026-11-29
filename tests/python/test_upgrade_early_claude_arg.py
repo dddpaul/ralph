@@ -280,11 +280,12 @@ def test_skill_md_runs_the_detector_on_upgrade() -> None:
 def test_skill_md_orders_the_dockerfile_labels() -> None:
     upgrade = _upgrade_section()
     assert (
-        "in the order version pin, claude arg, uv pin, runtime copy, sudoers" in upgrade
+        "in the order version pin, claude arg, uv pin, runtime copy, sudoers, node base"
+        in upgrade
     )
     assert (
         "skipped (assembled; version pin patched; claude arg moved; uv pin patched; "
-        "runtime copy patched; sudoers narrowed)"
+        "runtime copy patched; sudoers narrowed; node base moved)"
     ) in upgrade
 
 

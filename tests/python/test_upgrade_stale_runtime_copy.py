@@ -100,9 +100,9 @@ def test_pre_242_dockerfile_is_flagged(tmp_path: Path, flavour: str) -> None:
 
 def test_matching_suite_repin_is_left_alone(tmp_path: Path) -> None:
     stage = OLD_STAGE["python"].replace("python:3.14", "python:3.14-bookworm")
-    base = BASE.replace("FROM node:20\n", "FROM node:20-bookworm\n")
-    assert "node:20-bookworm" in base
-    path = write(tmp_path, assemble(stage, OLD_INSTALL["python"], base))
+    # The shipped base already pins bookworm (TASK-347).
+    assert "\nFROM node:24-bookworm\n" in BASE
+    path = write(tmp_path, assemble(stage, OLD_INSTALL["python"]))
     assert run("check", path).returncode == 0
     patched = run("patch", path)
     assert patched.returncode == 1
