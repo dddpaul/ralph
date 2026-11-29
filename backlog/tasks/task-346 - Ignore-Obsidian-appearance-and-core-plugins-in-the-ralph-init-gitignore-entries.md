@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-11-16T06:00:00Z'
-updated_date: '2026-11-29T10:16:52Z'
+updated_date: '2026-11-29T10:50:40Z'
 labels: []
 dependencies: []
 priority: low
@@ -76,4 +76,6 @@ Commit: `abe8da4` - task-346: ignore Obsidian appearance and core-plugins settin
 Commit: `eea1352` - task-346: clarify the Obsidian upgrade step wording
 
 Review 1 (abe8da4): CHANGES REQUESTED. The diff meets all five AC; the minor wording point is fixed in the next commit. BLOCKER outside this branch: R-INFRA-6 flags the unpushed owner commit 0d6ed47 'Add task-346 and task-347' on master (no 'task-N: ' subject prefix, not covered by a Review: APPROVED note). The branch cannot clear it. Owner decision: reword 0d6ed47 before pushing (e.g. 'task-346: add task-346 and task-347') or move master_provenance_since in .claude/task-reviewer.conf to 0d6ed47. Then re-run task-reviewer, and if APPROVED, finish Done + merge (bump-version --auto, merge --no-ff, --tag). Task left In Progress, not merged.
+
+Review 2 (f3afe6b): CHANGES REQUESTED, the same single blocker. All five AC are met (pytest 1613 passed / 4 skipped, ruff clean, the 6 new tests pass). R-INFRA-6 still flags master commit 0d6ed47 'Add task-346 and task-347': its subject has no task-N: prefix. Needs an owner action, which this branch cannot take: reword 0d6ed47 (e.g. 'task-346: add task-346 and task-347') and rebase task-346, or move master_provenance_since in .claude/task-reviewer.conf to 0d6ed47. Then re-run task-reviewer and, if APPROVED, finish Done and merge. Task left In Progress, not merged.
 <!-- SECTION:NOTES:END -->
