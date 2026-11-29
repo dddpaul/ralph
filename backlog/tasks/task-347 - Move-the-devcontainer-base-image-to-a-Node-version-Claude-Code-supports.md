@@ -4,7 +4,7 @@ title: Move the devcontainer base image to a Node version Claude Code supports
 status: In Progress
 assignee: []
 created_date: '2026-11-29T09:42:29Z'
-updated_date: '2026-11-29T10:39:32Z'
+updated_date: '2026-11-29T11:10:26Z'
 labels: []
 dependencies: []
 priority: medium
@@ -68,8 +68,8 @@ If anything is unclear or any check fails: STOP and ask the user. Do NOT start w
 <!-- AC:BEGIN -->
 - [x] #1 grep -n '^FROM node:' plugins/ralph/skills/ralph-init/templates/devcontainer/Dockerfile.base shows a Node 22 or newer tag that names its Debian suite, and no FROM node:20 remains in Dockerfile.base
 - [x] #2 For each language fragment (node, python, go, docs) the Dockerfile assembled from Dockerfile.base passes stale-runtime-copy.sh check, floating-uv-copy.sh check, early-claude-arg.sh check and broad-sudoers-chown.sh check
-- [ ] #3 docker build of the assembled docs Dockerfile with --build-arg CLAUDE_CODE_VERSION and --build-arg UV_VERSION taken from templates/devcontainer/devcontainer.json exits 0 and its npm step prints no EBADENGINE line; the command and its result are recorded in the task notes
-- [ ] #4 In that built image node --version reports v22 or newer, claude --version matches CLAUDE_CODE_VERSION, uv --version matches UV_VERSION and python3 -c '' exits 0; outputs recorded in the task notes
+- [x] #3 docker build of the assembled docs Dockerfile with --build-arg CLAUDE_CODE_VERSION and --build-arg UV_VERSION taken from templates/devcontainer/devcontainer.json exits 0 and its npm step prints no EBADENGINE line; the command and its result are recorded in the task notes
+- [x] #4 In that built image node --version reports v22 or newer, claude --version matches CLAUDE_CODE_VERSION, uv --version matches UV_VERSION and python3 -c '' exits 0; outputs recorded in the task notes
 - [x] #5 Upgrade mode reports a project Dockerfile that still says FROM node:20 as an outdated base in U2/U3 and offers a confirm-only patch or names the by-hand fix in U5, covered by a test under tests/python/
 - [x] #6 SKILL.md no longer describes the current template base as node:20, and uv run ruff check . and uv run pytest pass
 - [x] #7 grep -n '^FROM node:' plugins/ralph/skills/ralph-init/templates/devcontainer/Dockerfile.base prints exactly FROM node:24-bookworm
@@ -104,4 +104,9 @@ Follow-up: this repo's own live .devcontainer/Dockerfile still says FROM node:20
 Review: APPROVED d174ccb083e5adedb400b37f527b6d62c5b7e20d
 
 Status: AC #1, #2, #5, #6, #7 checked. AC #3/#4 are waiting on the host docker build above. Task left In Progress, not merged, per the owner decision. Merge blocker carried over from TASK-346: master's unpushed owner commit 0d6ed47 'Add task-346 and task-347' has no task-N: prefix, which trips R-INFRA-6 before any push.
+
+Rebased onto 7af773f (master after the TASK-346 merge, v0.25.15; master's task-file commit 0d6ed47 was reworded to beab5cd to carry the task-346: prefix). Old -> new SHAs: d174ccb -> 2601fb0, 66ee561 -> 7384094. The template inputs of the host build below are byte-identical on the rebased branch.
+
+Host build for AC #3/#4 (macOS, Docker buildx, aarch64), run from the steps above with the files from the task-347 branch assembled into a scratch context: docker build --progress=plain --build-arg CLAUDE_CODE_VERSION=2.1.283 --build-arg UV_VERSION=0.12.19 -t ralph-t347-docs <ctx> -> build exit=0; grep -c EBADENGINE build.log -> 0. The npm step printed no engine warning. It printed 'npm warn install-scripts 1 package has install scripts not yet covered by allowScripts: @anthropic-ai/claude-code@2.1.283 (postinstall: node install.cjs)'. That is npm 11's allowScripts notice, not an engine warning, and the install is complete: bin/claude.exe is the native ELF aarch64 binary, hard-linked (link count 2) from the claude-code-linux-arm64 optional package, not the placeholder stub. The only other build warning is the pre-existing InvalidDefaultArgInFrom on the uv-bin stage (UV_VERSION has no default; it is always passed).
+docker run --rm ralph-t347-docs sh -c 'node --version; claude --version; uv --version; python3 -c "" && echo python3-ok' -> node v24.22.3 (npm 11.19.1); claude 2.1.283 (Claude Code); uv 0.12.19 (aarch64-unknown-linux-musl); python3-ok.
 <!-- SECTION:NOTES:END -->
