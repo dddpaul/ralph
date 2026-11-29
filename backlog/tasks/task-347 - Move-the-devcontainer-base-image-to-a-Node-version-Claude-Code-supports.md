@@ -1,10 +1,10 @@
 ---
 id: TASK-347
 title: Move the devcontainer base image to a Node version Claude Code supports
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-29T09:42:29Z'
-updated_date: '2026-11-29T11:27:05Z'
+updated_date: '2026-11-29T11:34:42Z'
 labels: []
 dependencies: []
 priority: medium
@@ -117,4 +117,10 @@ Review at a671e36: CHANGES REQUESTED. B1: the detector flags any major below the
 Commit: `7e43f5f` - task-347: point the by-hand base fix at the shipped Node major
 
 Review at d527b5e: CHANGES REQUESTED, B1 (R12): U4 step 2's by-hand fix allowed 'another Node 22+ tag', but U2 flags any major below the shipped 24, so a 22/23 tag stays 'outdated node base, patch by hand' on every later run. It now says 'another tag of Node 24 or newer, the shipped major', and that a 22/23 tag clears EBADENGINE but U2 keeps reporting it; pinned in test_skill_md_ties_ebadengine_to_a_major_below_22. Full suite on d527b5e: ruff clean; pytest 1652 passed, 9 skipped, 3 failed inside the macOS sandbox only.
+
+Review: APPROVED 76696ace78ad854dcc8332711eec61421dee5afa
+
+Final gate on 76696ac: uv run ruff check . -> All checks passed; uv run pytest -q -> 1652 passed, 9 skipped, 3 failed inside the macOS sandbox only; the three sandbox-bound IDs outside the sandbox -> 3 passed. AC #3/#4 from the host build recorded above (inputs unchanged since). Review at 76696ac APPROVED, score 9; its minor note (also ask for outdated-node-base.sh check after a by-hand fix) is optional and not taken. Follow-up (not done here): this repo's own .devcontainer/Dockerfile still says FROM node:20, and backlog/docs/doc-1 says 'Base node:20' to match; moving it needs a rebuild of the container Ralph runs in.
+
+Commit: `825186f` - task-347: bump plugin version to 0.26.0 (minor)
 <!-- SECTION:NOTES:END -->
