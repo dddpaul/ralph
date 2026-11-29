@@ -217,6 +217,9 @@ def test_skill_md_ties_ebadengine_to_a_major_below_22() -> None:
     assert "(below Node 22, npm also warns EBADENGINE)" in u4
     assert "below Node 22, Claude Code also runs on a Node it does not support" in u5
     assert "Claude Code still runs on a Node it does not support" not in upgrade
+    # The by-hand fix must reach the shipped major, or U2 flags it again.
+    assert "another tag of Node 24 or newer, the shipped major" in u4
+    assert "Node 22+ tag" not in upgrade
 
 
 def test_skill_md_no_longer_describes_node_20_as_the_template_base() -> None:
