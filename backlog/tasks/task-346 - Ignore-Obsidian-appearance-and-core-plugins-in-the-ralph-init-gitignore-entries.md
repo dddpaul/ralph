@@ -3,10 +3,10 @@ id: TASK-346
 title: >-
   Ignore Obsidian appearance and core-plugins in the ralph-init gitignore
   entries
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-16T06:00:00Z'
-updated_date: '2026-11-29T11:01:34Z'
+updated_date: '2026-11-29T11:09:43Z'
 labels: []
 dependencies: []
 priority: low
@@ -84,4 +84,10 @@ Commit: `c4184f0` - task-346: point the Mixed-type note at step 3.9 and say the 
 Rebased onto beab5cd (master's task-file commit, reworded from 0d6ed47 to carry the task-346: prefix that R-INFRA-6 requires). Old -> new SHAs: abe8da4 -> 67f220f, eea1352 -> aff6600, f3afe6b -> 2aaa628, d2e4c8e -> e1291df. master-provenance.sh on master: ok beab5cd task-file commit.
 
 Review 3 (e1291df): CHANGES REQUESTED. B1: SKILL.md:102 said the Obsidian config is step 3.8; fixed to step 3.9. M2: the U4 Obsidian step now says it applies with or without .devcontainer/. B2: AC #4 full suite on e1291df: uv run ruff check . -> All checks passed; uv run pytest -q -> 1606 passed, 8 skipped, 3 failed inside the macOS sandbox (pty, /bin/ps, mktemp in /tmp denied). Those three run outside the sandbox: uv run pytest -q plugins/ralph/skills/ralph-run/tests/test_claims.py::test_the_delegated_holder_claims_inside_the_container tests/python/test_shared_backlog_enable.py::test_enable_asks_once_for_the_holder_on_a_terminal tests/python/test_shared_backlog_recovery.py::test_recovery_suite_passes -> 3 passed.
+
+Review: APPROVED da50b3cc8fc2fdcca6d0c23957b62f126b562586
+
+Final gate on da50b3c: uv run ruff check . -> All checks passed; uv run pytest -q -> 1606 passed, 8 skipped, 3 failed inside the macOS sandbox only; the three sandbox-bound IDs outside the sandbox -> 3 passed. Review 4 (da50b3c) APPROVED, score 9; its one minor note (the test could also pin the 'with or without .devcontainer/' wording) is optional and not taken.
+
+Commit: `53e6083` - task-346: bump plugin version to 0.25.15 (patch)
 <!-- SECTION:NOTES:END -->
