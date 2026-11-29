@@ -19,7 +19,7 @@ FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv-bin
 ###
 ### Stage 2: DevContainer
 ###
-FROM node:20
+FROM node:24-bookworm
 
 ARG TZ
 ENV TZ="$TZ"
