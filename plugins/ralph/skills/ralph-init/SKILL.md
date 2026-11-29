@@ -395,6 +395,8 @@ Also append these entries to `.gitignore` (don't duplicate existing lines):
 .obsidian/workspace-mobile.json
 .obsidian/plugins/
 .obsidian/community-plugins.json
+.obsidian/appearance.json
+.obsidian/core-plugins.json
 ```
 
 ### 3.10 Verify `settings.local.json` pptx helper rules landed (Documentation / Mixed only)
@@ -937,6 +939,8 @@ Run this offer last among the Dockerfile patches, so its `diff -u` shows only th
 
 In the same case — and only then, since a project without `.devcontainer/` never gets the mountpoint — append `.venv/` to `.gitignore` if absent: the overlay creates an empty `.venv/` directory in the project root even for non-Python projects. `.gitignore` is skipped by the U2 status table (append-only, never diffed), so this step is the one place the entry gets added on upgrade; when it fires, label the file `skipped (append-only; .venv/ appended)` in the U5 summary instead of the plain `skipped (append-only)`.
 
+**Obsidian per-machine settings on upgrade:** projects bootstrapped before TASK-346 do not ignore `.obsidian/appearance.json` (theme, fonts, CSS snippet toggles) or `.obsidian/core-plugins.json` (which core plugins are on), which Obsidian writes per machine, so both show up untracked once the vault is opened. When the project has an `.obsidian/` directory, append each of the two lines to `.gitignore` that is absent — never a duplicate. Like the `.venv/` step above, this is the one place the entries get added on upgrade; when it appends at least one line, label the file `skipped (append-only; obsidian settings appended)` in the U5 summary. When both this step and the `.venv/` step fire, join them in one label: `skipped (append-only; .venv/ appended; obsidian settings appended)`.
+
 ---
 
 ### U4.5: Offer `.mcp.json` host-rewrite (per-consumer, confirm-only)
@@ -996,6 +1000,7 @@ Use these labels:
 - **current** — file already matched the template
 - **skipped (reason)** — file was excluded from checks, with reason in parentheses
 - **skipped (user)** — user chose to skip this file
+- **skipped (append-only; .venv/ appended)** / **skipped (append-only; obsidian settings appended)** — `.gitignore` only: the U4 `.venv/` step or the U4 "Obsidian per-machine settings on upgrade" step appended a missing line; when both fire, join them as `skipped (append-only; .venv/ appended; obsidian settings appended)`.
 - **skipped (assembled; runtime copy patched)** / **skipped (assembled; stale runtime copy, user declined)** / **skipped (assembled; stale runtime copy, patch by hand)** — `.devcontainer/Dockerfile` only: the outcome of the U4 "Stale language-runtime copy on upgrade" offer. A declined or by-hand result means `python3` in the image still cannot start.
 - **skipped (assembled; uv pin patched)** / **skipped (assembled; floating uv copy, user declined)** / **skipped (assembled; floating uv copy, needs devcontainer.json)** — `.devcontainer/Dockerfile` only: the outcome of the U4 "uv version pin on upgrade" offer. The last two mean uv is still unpinned; the next upgrade run offers the patch again.
 - **skipped (assembled; claude arg moved)** / **skipped (assembled; early claude-code arg, user declined)** / **skipped (assembled; early claude-code arg, patch by hand)** — `.devcontainer/Dockerfile` only: the outcome of the U4 "Early Claude Code ARG on upgrade" offer. The last two mean every Claude Code bump still rebuilds the whole image.
