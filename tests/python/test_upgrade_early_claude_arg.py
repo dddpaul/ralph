@@ -25,6 +25,7 @@ from pathlib import Path
 import pytest
 import test_devcontainer_claude_code_pin as pin_guard
 import test_devcontainer_sudoers as sudoers_guard
+import test_upgrade_unpinned_backlog as backlog_pin
 from devcontainer_config import LIVE_DIR, REPO_ROOT, TEMPLATE_DIR
 
 SKILL_DIR = REPO_ROOT / "plugins/ralph/skills/ralph-init"
@@ -32,7 +33,10 @@ SCRIPT = SKILL_DIR / "scripts/early-claude-arg.sh"
 SUDOERS_SCRIPT = SKILL_DIR / "scripts/broad-sudoers-chown.sh"
 SKILL_MD = SKILL_DIR / "SKILL.md"
 LANG_DIR = TEMPLATE_DIR / "lang"
-BASE = (TEMPLATE_DIR / "Dockerfile.base").read_text("utf-8")
+# This patch moves only the Claude Code ARG, so the backlog.md pin (TASK-349),
+# whose ARG sits between that ARG and the LABEL, is taken out of the expected
+# text; test_upgrade_unpinned_backlog.py covers the pinned layout.
+BASE = backlog_pin.unpin((TEMPLATE_DIR / "Dockerfile.base").read_text("utf-8"))
 ARG = "ARG CLAUDE_CODE_VERSION\n"
 LABEL = 'LABEL dev.ralph.claude-code-version="${CLAUDE_CODE_VERSION}"\n'
 # The pre-TASK-272 comment paragraph and its place, verbatim.
@@ -280,12 +284,12 @@ def test_skill_md_runs_the_detector_on_upgrade() -> None:
 def test_skill_md_orders_the_dockerfile_labels() -> None:
     upgrade = _upgrade_section()
     assert (
-        "in the order version pin, claude arg, uv pin, runtime copy, sudoers, node base"
+        "in the order version pin, claude arg, uv pin, runtime copy, sudoers, node base, backlog"
         in upgrade
     )
     assert (
         "skipped (assembled; version pin patched; claude arg moved; uv pin patched; "
-        "runtime copy patched; sudoers narrowed; node base moved)"
+        "runtime copy patched; sudoers narrowed; node base moved; backlog pinned)"
     ) in upgrade
 
 
