@@ -4,7 +4,7 @@ title: Pin backlog.md in the devcontainer image
 status: Done
 assignee: []
 created_date: '2026-12-20T08:32:42Z'
-updated_date: '2026-12-20T09:51:22Z'
+updated_date: '2026-12-20T09:51:29Z'
 labels: []
 dependencies: []
 priority: high
@@ -102,4 +102,6 @@ Review fix (CHANGES REQUESTED at 9a432a4): U4's Claude Code version-pin patch to
 Review: APPROVED 9ab123ba92c43426beb0fa001c81723a4f9ecb64 (task-reviewer, after the rebase onto 834be7a and the U4 fix; replaces the pre-rebase verdict at 7b850e8)
 
 AC #8 on 9ab123b, outside the sandbox: uv run ruff check . -> All checks passed; uv run pytest -> 1751 passed, 10 skipped. Minor review finding left as is: the 'Outdated Node base' offer and the new backlog offer both say they run 'last among them' (SKILL.md U4); reads correctly as 'after the patches above'.
+
+Commit: `4f4045c` - task-349: bump plugin version to 0.27.0 (minor)
 <!-- SECTION:NOTES:END -->
