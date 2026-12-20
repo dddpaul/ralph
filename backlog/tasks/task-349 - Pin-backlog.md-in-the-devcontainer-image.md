@@ -1,10 +1,10 @@
 ---
 id: TASK-349
 title: Pin backlog.md in the devcontainer image
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-20T08:32:42Z'
-updated_date: '2026-12-20T09:40:35Z'
+updated_date: '2026-12-20T09:51:22Z'
 labels: []
 dependencies: []
 priority: high
@@ -98,4 +98,8 @@ Rebased onto master 834be7a (TASK-350): b0cce11 -> 9df1f29, 7b850e8 -> cfbb168, 
 Commit: `b2809eb` - task-349: keep the backlog.md pin out of the Claude Code version-pin patch
 
 Review fix (CHANGES REQUESTED at 9a432a4): U4's Claude Code version-pin patch told the agent to write the Dockerfile.base npm RUN, which now carries the backlog.md pin, while listing only the Claude ARG and LABEL, so a patched Dockerfile could reference ${BACKLOG_MD_VERSION} with no ARG and fail every build. The version-pin patch now writes only the Claude parts and leaves backlog.md alone; the 'Unpinned backlog.md on upgrade' offer is the only place the backlog pin is written on upgrade (its old step 1 is gone, steps renumbered 1-5). New test: test_skill_md_version_pin_patch_leaves_backlog_to_its_own_offer.
+
+Review: APPROVED 9ab123ba92c43426beb0fa001c81723a4f9ecb64 (task-reviewer, after the rebase onto 834be7a and the U4 fix; replaces the pre-rebase verdict at 7b850e8)
+
+AC #8 on 9ab123b, outside the sandbox: uv run ruff check . -> All checks passed; uv run pytest -> 1751 passed, 10 skipped. Minor review finding left as is: the 'Outdated Node base' offer and the new backlog offer both say they run 'last among them' (SKILL.md U4); reads correctly as 'after the patches above'.
 <!-- SECTION:NOTES:END -->
