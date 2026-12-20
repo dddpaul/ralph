@@ -112,10 +112,10 @@ def test_msg_guard_denies_real_commit(command: str) -> None:
     "command",
     [
         f'gh pr list --search "{TRAILER}"',
-        f'gh -R owner/repo pr view 5 --comments # {TRAILER}',
-        f'gh repo view owner/repo --json description # {TRAILER}',
+        f"gh -R owner/repo pr view 5 --comments # {TRAILER}",
+        f"gh repo view owner/repo --json description # {TRAILER}",
         f'gh -R owner/repo issue create --body "pr create {TRAILER}"',
-        f'gh pr -R owner/repo list --label create # {TRAILER}',
+        f"gh pr -R owner/repo list --label create # {TRAILER}",
     ],
 )
 def test_msg_guard_ignores_non_pr_create_gh(command: str) -> None:
@@ -234,7 +234,7 @@ BAD = f'{COMMIT} -m "bad\n\n{TRAILER}"'
         "echo $((1<<3)); ",
         "cat <<'END-MSG'\nhi\nEND-MSG\n",
         "\\",
-        "cd /tmp &&\n",
+        "cd . &&\n",
     ],
 )
 def test_guards_see_commit_after_shell_syntax(task_repo: Path, prefix: str) -> None:
@@ -321,3 +321,141 @@ def test_prefix_guard_ansi_c_and_chained(
 def test_guards_allow_non_commit_git(task_repo: Path, command: str) -> None:
     for name in GUARDS:
         assert run_guard(name, command, task_repo) == ""
+
+
+# --- each commit against the branch of its own directory (TASK-352) ---------
+
+
+def run_guard_at(command: str, cwd: Path, payload_cwd: Path | None) -> str:
+    """Run the prefix guard from ``cwd`` with ``payload_cwd`` as the payload's cwd."""
+    payload: dict[str, object] = {
+        "tool_name": "Bash",
+        "tool_input": {"command": command},
+    }
+    if payload_cwd is not None:
+        payload["cwd"] = str(payload_cwd)
+    result = subprocess.run(
+        ["bash", str(HOOKS / "commit-prefix-guard.sh")],
+        input=json.dumps(payload),
+        capture_output=True,
+        text=True,
+        cwd=cwd,
+        check=True,
+    )
+    return result.stdout
+
+
+@pytest.fixture
+def trees(tmp_path: Path) -> dict[str, Path]:
+    """A main tree on ``task-350``, its worktree on ``task-349``, a master repo and a plain dir."""
+    main, other, plain = tmp_path / "main", tmp_path / "other", tmp_path / "plain"
+    identity = ["-c", "user.name=t", "-c", "user.email=t@t"]
+    for repo in (main, other):
+        subprocess.run(["git", "init", "-q", "-b", "master", str(repo)], check=True)
+        subprocess.run(
+            [
+                "git",
+                "-C",
+                str(repo),
+                *identity,
+                "commit",
+                "-q",
+                "--allow-empty",
+                "-m",
+                "init",
+            ],
+            check=True,
+        )
+    subprocess.run(
+        ["git", "-C", str(main), "checkout", "-q", "-b", "task-350"], check=True
+    )
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(main),
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "task-349",
+            str(main / "wt"),
+        ],
+        check=True,
+    )
+    plain.mkdir()
+    return {"main": main, "wt": main / "wt", "other": other, "plain": plain}
+
+
+@pytest.mark.parametrize(
+    ("template", "subject", "denied"),
+    [
+        ("git -C {wt} commit -m {s}", "task-349: x", False),
+        ("git -C {wt} commit -m {s}", "task-350: x", True),
+        ("git -C wt commit -m {s}", "task-349: x", False),
+        ("git -C {other} -C ../main/wt commit -m {s}", "task-350: x", True),
+        ("cd {wt} && git commit -m {s}", "task-349: x", False),
+        ("cd {wt} && git commit -m {s}", "task-350: x", True),
+        ("cd {wt}; git commit -m {s}", "task-349: x", False),
+        ("cd {wt}; git commit -m {s}", "task-350: x", True),
+        ("cd wt\ngit commit -m {s}", "task-350: x", True),
+        ("cd {other} && cd ../main/wt && git commit -m {s}", "task-349: x", False),
+        ("git -C {other} commit -m {s}", "anything", False),
+        ("cd {other} && git commit -m {s}", "anything", False),
+        (
+            "git -C {wt} commit -m {s} && git commit -m 'task-350: y'",
+            "task-349: x",
+            False,
+        ),
+        (
+            "git -C {wt} commit -m {s} && git commit -m 'task-349: y'",
+            "task-349: x",
+            True,
+        ),
+    ],
+)
+def test_prefix_guard_uses_the_commit_directory(
+    trees: dict[str, Path], template: str, subject: str, denied: bool
+) -> None:
+    command = template.format(s=f"'{subject}'", **trees)
+    output = run_guard_at(command, trees["main"], trees["main"])
+    assert is_deny(output) is denied
+    if denied and "-C {wt}" in template and "&&" not in template:
+        assert "task-349" in output
+
+
+@pytest.mark.parametrize(("payload", "denied"), [("wt", False), (None, True)])
+def test_prefix_guard_starts_from_payload_cwd(
+    trees: dict[str, Path], payload: str | None, denied: bool
+) -> None:
+    payload_cwd = trees[payload] if payload else None
+    output = run_guard_at("git commit -m 'task-349: x'", trees["main"], payload_cwd)
+    assert is_deny(output) is denied
+    output = run_guard_at("git commit -m 'random'", trees["other"], trees["main"])
+    assert is_deny(output)
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        'cd "$X" && git commit -m bad',
+        'git -C "$(pwd)" commit -m bad',
+        "git -C `pwd` commit -m bad",
+        "pushd {main} && git commit -m bad",
+        "popd; git commit -m bad",
+        "(cd {main} && git commit -m bad)",
+        "(cd {main}) && git commit -m bad",
+        "cd {main} | cat && git commit -m bad",
+        "cd {main} || exit; git commit -m bad",
+        "GIT_DIR={main}/.git git commit -m bad",
+        "GIT_WORK_TREE={main} git commit -m bad",
+        "git -C {plain} commit -m bad",
+        "cd {plain} && git commit -m bad",
+    ],
+)
+def test_prefix_guard_allows_unresolved_directory(
+    trees: dict[str, Path], template: str
+) -> None:
+    command = template.format(**trees)
+    assert run_guard_at(command, trees["main"], trees["main"]) == ""
+    assert is_deny(run_guard_at("git commit -m bad", trees["main"], trees["main"]))

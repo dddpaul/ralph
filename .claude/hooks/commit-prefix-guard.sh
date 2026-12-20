@@ -12,12 +12,13 @@
 read -r -d '' lexer <<'JQ' || true
 # >>> shared command lexer: keep byte-identical in commit-msg-guard.sh and commit-prefix-guard.sh
 # Splits a Bash command into simple commands ({w: words, hd: heredoc body,
-# pin: stdin piped from the previous one}) the way the shell would: separators
-# and "#" count only outside quotes and heredoc bodies, and quotes are removed.
+# pin: stdin piped from the previous one, op: the separator before it}) the
+# way the shell would: separators and "#" count only outside quotes and heredoc
+# bodies, and quotes are removed.
 def rx: gsub("(?<c>[^A-Za-z0-9_])"; "\\\(.c)");
 def addw($v): .cur = ((.cur // "") + $v);
 def endw: if .cur == null then . else (.segs | length - 1) as $k | .segs[$k].w += [.cur] | .cur = null end;
-def endseg($op): endw | .segs += [{w: [], hd: null, pin: ($op == "|" or $op == "|&")}];
+def endseg($op): endw | .segs += [{w: [], hd: null, pin: ($op == "|" or $op == "|&"), op: $op}];
 def unesc: gsub("\\\\\n"; "") | gsub("\\\\(?<c>[\"\\\\$`])"; .c);
 def cap($re): [capture("\\A(?<all>" + $re + ")")] | .[0];
 def heredoc($r):
@@ -53,7 +54,7 @@ def step($r):
   end;
 def lex:
   . as $s | ($s | length) as $n
-  | {i: 0, cur: null, pend: [], segs: [{w: [], hd: null, pin: false}]}
+  | {i: 0, cur: null, pend: [], segs: [{w: [], hd: null, pin: false, op: null}]}
   | until(.i >= $n; step($s[.i:])) | endw | .segs;
 # Words of a simple command from its program on, past leading VAR=value words,
 # bare env/command/time/nice/nohup/exec wrappers and the shell reserved words
@@ -99,28 +100,68 @@ def commit_msg($s; $j):
     elif .f != null then {kind: "f", v: .f}
     else {kind: "n"} end;
 # <<< shared command lexer
+# Directory each simple command of $s runs in, from $cwd, or null when it cannot
+# be told: a literal `cd <dir>` applies when it runs outside parentheses and
+# pipes and reaches the next command through &&, ; or a newline; any other
+# cd/pushd/popd, or a GIT_DIR=/GIT_WORK_TREE= word, leaves the rest unknown.
+def literal: . != "" and . != "-" and (test("\\A~|[$`*?\\[]") | not);
+def chdir($p): if . == null or ($p | literal | not) then null elif $p | startswith("/") then $p else . + "/" + $p end;
+def cdarg: .[1:] | until((.[0] // "") | test("\\A-[LPe@]+\\z") | not; .[1:])
+  | (if .[0] == "--" then .[1:] else . end) | if length == 1 then .[0] else "" end;
+def rundirs($s; $cwd):
+  reduce range(0; $s | length) as $j ({d: $cwd, depth: 0, out: []};
+    $s[$j] as $g | ($s[$j + 1].op // "\n") as $next | ($g.w | prog) as $p
+    | .depth += (if $g.op == "(" then 1 elif $g.op == ")" then -1 else 0 end)
+    | (if any($g.w[]; test("\\AGIT_(DIR|WORK_TREE)=")) then .d = null else . end)
+    | .out += [.d]
+    | if ($p[0] // "") | test("\\A(cd|pushd|popd)\\z") | not then .
+      elif $p[0] == "cd" and .depth == 0 and ($g.pin | not) and ($next | test("\\A(&&|;|\n)\\z"))
+      then .d |= chdir($p | cdarg)
+      else .d = null end)
+  | .out;
+# The directory and --git-dir a git invocation reads its branch from, after its
+# -C options, each relative to the previous one as git applies them.
+def gitdir($d): (prog | .[1:]) as $a
+  | {k: 0, d: $d, g: ""}
+  | until(.d == null or (($a[.k] // "") | startswith("-") | not);
+      $a[.k] as $x
+      | if $x == "-C" then ($a[.k + 1] // "") as $p | (if $p != "" then .d |= chdir($p) else . end) | .k += 2
+        elif $x | startswith("--git-dir=") then .g = $x[10:] | .k += 1
+        elif $x == "--git-dir" then .g = ($a[.k + 1] // "") | .k += 2
+        elif $x | test("\\A(-c|--work-tree|--namespace|--config-env)\\z") then .k += 2
+        else .k += 1 end)
+  | if .g != "" and (.g | literal | not) then .d = null else . end;
 JQ
 
 input=$(cat)
 cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // ""')
 case "$cmd" in *git*commit*) ;; *) exit 0;; esac
 
-branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)
-case "$branch" in task-*) ;; *) exit 0;; esac
+cwd=$(printf '%s' "$input" | jq -r '.cwd // empty')
+[ -n "$cwd" ] || cwd=$PWD
 
-task_id=$(echo "$branch" | grep -oE '^task-[0-9]+' | sed 's/task-//')
-
-# One kind/value pair per commit: m <message>, f <file> or n (none found).
+# One kind/value/dir/git-dir quadruple per commit: kind m <message>, f <file> or
+# n (none found); an empty dir means the commit's directory is unknown.
 items=()
-eval "$(printf '%s' "$input" | jq -r "$lexer"'
-  .tool_input.command // "" | lex as $s
-  | range(0; $s | length) | select($s[.].w | is_commit) | commit_msg($s; .)
-  | "items+=(\(.kind | @sh) \(.v // "" | @sh))"')"
+eval "$(printf '%s' "$input" | jq -r --arg cwd "$cwd" "$lexer"'
+  .tool_input.command // "" | lex as $s | rundirs($s; $cwd) as $dirs
+  | range(0; $s | length) | select($s[.].w | is_commit) | . as $j
+  | ($s[$j].w | gitdir($dirs[$j])) as $g | commit_msg($s; $j)
+  | "items+=(\(.kind | @sh) \(.v // "" | @sh) \($g.d // "" | @sh) \($g.g | @sh))"')"
 
 i=0
 while [ "$i" -lt "${#items[@]}" ]; do
-  kind=${items[$i]}; msg=${items[$((i + 1))]}; i=$((i + 2))
+  kind=${items[$i]}; msg=${items[$((i + 1))]}; dir=${items[$((i + 2))]}; gd=${items[$((i + 3))]}; i=$((i + 4))
+  [ -n "$dir" ] || continue
+  if [ -n "$gd" ]; then
+    branch=$(git -C "$dir" --git-dir="$gd" rev-parse --abbrev-ref HEAD 2>/dev/null) || continue
+  else
+    branch=$(git -C "$dir" rev-parse --abbrev-ref HEAD 2>/dev/null) || continue
+  fi
+  case "$branch" in task-*) ;; *) continue;; esac
+  task_id=$(echo "$branch" | grep -oE '^task-[0-9]+' | sed 's/task-//')
   if [ "$kind" = f ]; then
+    case "$msg" in /*) ;; *) msg="$dir/$msg";; esac
     [ -f "$msg" ] && [ -r "$msg" ] || continue
     msg=$(<"$msg")
   elif [ "$kind" != m ]; then
