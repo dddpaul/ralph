@@ -4,7 +4,7 @@ title: Pin backlog.md in the devcontainer image
 status: In Progress
 assignee: []
 created_date: '2026-12-20T08:32:42Z'
-updated_date: '2026-12-20T08:55:42Z'
+updated_date: '2026-12-20T08:56:13Z'
 labels: []
 dependencies: []
 priority: high
@@ -88,4 +88,6 @@ Host command (run from the repo root on branch task-349):
 Then: backlog task edit 349 --check-ac 7 --append-notes "AC #7: <command> -> <output>", and finish the merge (bump-version --auto, merge --no-ff, --tag). The next Ralph launch needs rebuild=true.
 
 Follow-up: the live .devcontainer/Dockerfile still builds FROM node:20 (outdated-node-base.sh flags it). That predates this task; it needs a separate task for the live repo base.
+
+Review: APPROVED 7b850e870fe346d39d32640e63ac253ca14c42d9 (task-reviewer; AC #7 deferred to host — not Done, not merged until the host result is recorded)
 <!-- SECTION:NOTES:END -->
