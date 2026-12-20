@@ -11,12 +11,13 @@
 read -r -d '' lexer <<'JQ' || true
 # >>> shared command lexer: keep byte-identical in commit-msg-guard.sh and commit-prefix-guard.sh
 # Splits a Bash command into simple commands ({w: words, hd: heredoc body,
-# pin: stdin piped from the previous one}) the way the shell would: separators
-# and "#" count only outside quotes and heredoc bodies, and quotes are removed.
+# pin: stdin piped from the previous one, op: the separator before it}) the
+# way the shell would: separators and "#" count only outside quotes and heredoc
+# bodies, and quotes are removed.
 def rx: gsub("(?<c>[^A-Za-z0-9_])"; "\\\(.c)");
 def addw($v): .cur = ((.cur // "") + $v);
 def endw: if .cur == null then . else (.segs | length - 1) as $k | .segs[$k].w += [.cur] | .cur = null end;
-def endseg($op): endw | .segs += [{w: [], hd: null, pin: ($op == "|" or $op == "|&")}];
+def endseg($op): endw | .segs += [{w: [], hd: null, pin: ($op == "|" or $op == "|&"), op: $op}];
 def unesc: gsub("\\\\\n"; "") | gsub("\\\\(?<c>[\"\\\\$`])"; .c);
 def cap($re): [capture("\\A(?<all>" + $re + ")")] | .[0];
 def heredoc($r):
@@ -52,7 +53,7 @@ def step($r):
   end;
 def lex:
   . as $s | ($s | length) as $n
-  | {i: 0, cur: null, pend: [], segs: [{w: [], hd: null, pin: false}]}
+  | {i: 0, cur: null, pend: [], segs: [{w: [], hd: null, pin: false, op: null}]}
   | until(.i >= $n; step($s[.i:])) | endw | .segs;
 # Words of a simple command from its program on, past leading VAR=value words,
 # bare env/command/time/nice/nohup/exec wrappers and the shell reserved words
