@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import stat
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -31,6 +32,31 @@ def write_mock_bin(bin_dir: Path, name: str, body: str) -> Path:
     script.write_text(f"#!/bin/bash\n{body}\n")
     _make_executable(script)
     return script
+
+
+def backlog_json_body(
+    todo: Iterable[int] = (1,), statuses: dict[int, str] | None = None, schema: int = 1
+) -> str:
+    """Body of a mock ``backlog`` that answers ``--json`` in the CLI's shape.
+
+    ``task list ... --json`` lists ``todo`` as To Do tasks; ``task <id> --json``
+    prints the task with its ``statuses`` entry, or exits 1 for an unknown id
+    the way a real missing task does. ``--version`` prints ``1.57.4``.
+    """
+
+    def task(tid: int, status: str) -> dict[str, object]:
+        return {"id": f"TASK-{tid}", "title": "Test", "status": status, "assignees": [], "dependencies": []}
+
+    listing = {"schemaVersion": schema, "kind": "task-list", "tasks": [task(t, "To Do") for t in todo]}
+    lines = [
+        '[ "$1" = --version ] && { echo 1.57.4; exit 0; }',
+        f"[ \"$2\" = list ] && {{ echo '{json.dumps(listing)}'; exit 0; }}",
+    ]
+    for tid, status in (statuses or {}).items():
+        view = {"schemaVersion": schema, "kind": "task-view", "task": task(tid, status)}
+        lines.append(f"[ \"$2\" = {tid} ] && {{ echo '{json.dumps(view)}'; exit 0; }}")
+    lines.append('echo "Task $2 not found." >&2; exit 1')
+    return "\n".join(lines)
 
 
 @dataclass(frozen=True)

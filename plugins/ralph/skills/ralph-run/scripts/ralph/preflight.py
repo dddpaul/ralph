@@ -37,8 +37,10 @@ Invariants the AC pins down explicitly:
   puts first.
 * Honors ``TMPDIR`` for the ``bash -n`` stderr capture; falls back to
   ``/tmp`` only when ``TMPDIR`` is unset (matching bash's ``${TMPDIR:-/tmp}``).
-* Anchors the backlog "not found" line on the canonical
-  ``^Task <id> not found\\.$`` pattern instead of a loose substring scan.
+* Reads tasks through ``backlog ... --json`` with the task picker's reader
+  (:mod:`ralph.tasks`): a missing task is a non-zero exit, a status is the
+  bare ``status`` field. A CLI whose ``task list --json`` fails is refused
+  with its ``backlog --version`` (TASK-350).
 """
 
 from __future__ import annotations
@@ -59,12 +61,12 @@ from pathlib import Path
 from typing import cast
 
 from ralph import push as _push
+from ralph import tasks as _tasks
 from ralph import usage_check as _usage_check
 from ralph import user_settings as _user_settings
 
 _TASKS_PATTERN = re.compile(r"^[0-9]+(,[0-9]+)*$")
 _NON_NEG_INT = re.compile(r"^[0-9]+$")
-_TASK_NOT_FOUND = re.compile(r"^Task [0-9]+ not found\.$", re.MULTILINE)
 _STATE_RE = re.compile(r'"state":"([^"]*)"')
 _PID_RE = re.compile(r'"pid":([0-9]+)')
 # preflight.py → ralph/ → scripts/ → ralph-run/ → skills/ → the plugin root.
@@ -165,25 +167,27 @@ def _verbose(enabled: bool, message: str) -> None:
         print(message)
 
 
-def _backlog_stdout(args: list[str]) -> str:
+def _backlog_version() -> str:
     try:
-        result = subprocess.run(
-            ["backlog", *args],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        result = subprocess.run(["backlog", "--version"], capture_output=True, text=True, check=False)
     except FileNotFoundError:
-        return ""
-    return result.stdout
+        return "backlog is not on PATH"
+    return result.stdout.strip() or result.stderr.strip() or f"exit code {result.returncode}"
 
 
-def _parse_status_line(backlog_output: str) -> str:
-    for line in backlog_output.splitlines():
-        if line.startswith("Status:"):
-            tail = line[len("Status:"):]
-            return re.sub(r"^[^A-Za-z]*", "", tail)
-    return ""
+def _check_backlog_json(verbose: bool) -> list[_tasks.BacklogTask] | None:
+    """Return the To Do tasks, or ``None`` when ``backlog task list --json`` is unusable."""
+    todo = _tasks.list_tasks("To Do")
+    if todo is None:
+        _verbose(verbose, "check backlog_json: FAIL")
+        print(
+            "ERROR: 'backlog task list --json' failed or printed no task-list JSON. "
+            f"Ralph reads tasks through --json, which needs backlog.md {_tasks.MIN_BACKLOG_VERSION} or newer "
+            f"(backlog --version: {_backlog_version()})"
+        )
+        return None
+    _verbose(verbose, "check backlog_json: ok")
+    return todo
 
 
 def _check_tasks_whitelist(tasks_raw: str, verbose: bool) -> int:
@@ -196,33 +200,30 @@ def _check_tasks_whitelist(tasks_raw: str, verbose: bool) -> int:
         return 1
     ids = tasks_raw.split(",")
     for wid in ids:
-        out = _backlog_stdout(["task", wid, "--plain"])
-        if not out or _TASK_NOT_FOUND.search(out):
+        task = _tasks.fetch_task(wid)
+        if task is None:
             _verbose(
                 verbose, f"check tasks_whitelist: FAIL (TASK-{wid} not found)"
             )
             print(f"ERROR: TASK-{wid} not found in backlog")
             return 1
-        status = _parse_status_line(out)
-        if "To Do" not in status:
+        if task.status != "To Do":
             _verbose(
                 verbose,
-                f"check tasks_whitelist: FAIL (TASK-{wid} status: {status})",
+                f"check tasks_whitelist: FAIL (TASK-{wid} status: {task.status})",
             )
-            print(f"ERROR: TASK-{wid} is not To Do (status: {status})")
+            print(f"ERROR: TASK-{wid} is not To Do (status: {task.status})")
             return 1
     _verbose(verbose, f"check tasks_whitelist: ok ({len(ids)} tasks)")
     return 0
 
 
-def _check_todo_tasks(verbose: bool) -> int:
-    out = _backlog_stdout(["task", "list", "-s", "To Do", "--plain"])
-    if "No tasks found" in out or "TASK-" not in out:
+def _check_todo_tasks(todo: list[_tasks.BacklogTask], verbose: bool) -> int:
+    if not todo:
         _verbose(verbose, "check todo_tasks: FAIL (no To Do tasks)")
         print("ERROR: No To Do tasks in backlog")
         return 1
-    count = sum(1 for line in out.splitlines() if "TASK-" in line)
-    _verbose(verbose, f"check todo_tasks: ok ({count} tasks)")
+    _verbose(verbose, f"check todo_tasks: ok ({len(todo)} tasks)")
     return 0
 
 
@@ -721,11 +722,16 @@ def main(argv: list[str] | None = None) -> int:
         _print_usage()
         return 1
 
+    # Check 0: the backlog CLI answers --json (TASK-350).
+    todo = _check_backlog_json(args.verbose)
+    if todo is None:
+        return 1
+
     # Check 1: To Do tasks (or whitelist when --tasks is supplied).
     rc = (
         _check_tasks_whitelist(args.tasks_raw, args.verbose)
         if args.tasks_raw
-        else _check_todo_tasks(args.verbose)
+        else _check_todo_tasks(todo, args.verbose)
     )
     if rc != 0:
         return rc

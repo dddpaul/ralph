@@ -46,12 +46,16 @@ def _fixture(peon: str) -> str:
     )
 
 
+BACKLOG_STUB = """echo '{"schemaVersion": 1, "kind": "task-list", "tasks": [{"id": "TASK-1", "status": "To Do"}]}'"""
+"""A ``backlog`` that lists one To Do task as ``task list --json`` does."""
+
+
 @pytest.fixture
 def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A project that passes every fail-fast check, with stubbed CLIs."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    for name, body in (("backlog", 'echo "  TASK-1 - Something"'), ("devcontainer", "exit 0")):
+    for name, body in (("backlog", BACKLOG_STUB), ("devcontainer", "exit 0")):
         stub = bin_dir / name
         stub.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
         stub.chmod(0o755)

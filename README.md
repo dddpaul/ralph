@@ -16,7 +16,7 @@ The original Ralph uses a single `prd.json` file with `jq` parsing, a shared `pr
   - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) (`npm install -g @anthropic-ai/claude-code`) (default)
   - [opencode](https://opencode.ai) (`npm install -g @opencode/cli`)
 - [uv](https://docs.astral.sh/uv/) with Python 3.14 — the Ralph loop runs a Python orchestrator (`ralph.sh` execs `ralph_orchestrator.py` via `uv run`), so both are required regardless of your project's own language
-- [Backlog.md CLI](https://github.com/MrLesk/Backlog.md) installed
+- [Backlog.md CLI](https://github.com/MrLesk/Backlog.md) 1.49.0 or newer installed — the task picker and preflight read tasks through `backlog ... --json`, and preflight refuses an older CLI
 - A git repository for your project
 - For running tests: [bats-core](https://github.com/bats-core/bats-core) (`npm install` or see [bats-core installation](https://github.com/bats-core/bats-core#installation)) for the bash tests; the Python orchestrator tests run under `uv run pytest`
 
