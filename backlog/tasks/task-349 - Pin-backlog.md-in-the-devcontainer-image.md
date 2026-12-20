@@ -4,7 +4,7 @@ title: Pin backlog.md in the devcontainer image
 status: In Progress
 assignee: []
 created_date: '2026-12-20T08:32:42Z'
-updated_date: '2026-12-20T09:25:34Z'
+updated_date: '2026-12-20T09:40:35Z'
 labels: []
 dependencies: []
 priority: high
@@ -94,4 +94,8 @@ Review: APPROVED 7b850e870fe346d39d32640e63ac253ca14c42d9 (task-reviewer; AC #7 
 AC #7 (host run): fresh node assembly of the task-349 templates (unchanged by the rebase onto 834be7a); docker build --build-arg TZ=UTC --build-arg CLAUDE_CODE_VERSION=2.1.283 --build-arg BACKLOG_MD_VERSION=1.57.4 --build-arg UV_VERSION=0.12.19 --build-arg ZSH_IN_DOCKER_VERSION=1.2.0 -> exit 0; docker run --rm <image> backlog --version -> 1.57.4; image label dev.ralph.backlog-md-version -> 1.57.4. The npm step still prints the install-scripts notice for @anthropic-ai/claude-code (TASK-348).
 
 Rebased onto master 834be7a (TASK-350): b0cce11 -> 9df1f29, 7b850e8 -> cfbb168, 478eb0c -> 40774e7. The review below replaces the one recorded at 7b850e8.
+
+Commit: `b2809eb` - task-349: keep the backlog.md pin out of the Claude Code version-pin patch
+
+Review fix (CHANGES REQUESTED at 9a432a4): U4's Claude Code version-pin patch told the agent to write the Dockerfile.base npm RUN, which now carries the backlog.md pin, while listing only the Claude ARG and LABEL, so a patched Dockerfile could reference ${BACKLOG_MD_VERSION} with no ARG and fail every build. The version-pin patch now writes only the Claude parts and leaves backlog.md alone; the 'Unpinned backlog.md on upgrade' offer is the only place the backlog pin is written on upgrade (its old step 1 is gone, steps renumbered 1-5). New test: test_skill_md_version_pin_patch_leaves_backlog_to_its_own_offer.
 <!-- SECTION:NOTES:END -->
