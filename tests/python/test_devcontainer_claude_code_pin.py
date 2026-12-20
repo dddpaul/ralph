@@ -116,7 +116,11 @@ def test_dockerfile_cannot_float(path: Path) -> None:
 def test_guard_rejects_floating_tags(path: Path, value: str, ok: bool) -> None:
     result = subprocess.run(
         ["sh", "-c", guard_script(path.read_text("utf-8"))],
-        env={"CLAUDE_CODE_VERSION": value, "PATH": "/usr/bin:/bin"},
+        env={
+            "CLAUDE_CODE_VERSION": value,
+            "BACKLOG_MD_VERSION": "1.57.4",
+            "PATH": "/usr/bin:/bin",
+        },
         capture_output=True,
         text=True,
         check=False,

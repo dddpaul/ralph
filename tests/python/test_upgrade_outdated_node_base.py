@@ -7,7 +7,7 @@ re-assembles ``.devcontainer/Dockerfile``, so older projects keep ``node:20``.
 ``scripts/outdated-node-base.sh`` finds it (``check``) and prints the file with
 the shipped base in its place (``patch``); SKILL.md writes it only on a yes.
 
-Every fresh assembly is also put through all five upgrade detectors, so the new
+Every fresh assembly is also put through all six upgrade detectors, so the new
 base cannot trip the suite rule of ``stale-runtime-copy.sh`` or any other check.
 """
 
@@ -36,6 +36,7 @@ DETECTORS = (
     "floating-uv-copy.sh",
     "early-claude-arg.sh",
     "broad-sudoers-chown.sh",
+    "unpinned-backlog.sh",
 )
 # The template before TASK-347: FROM node:20.
 PRE_347_REV = "4d58917"

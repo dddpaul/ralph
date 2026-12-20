@@ -120,11 +120,16 @@ RUN sh -c "$(wget -O- https://github.com/deluan/zsh-in-docker/releases/download/
 # between this ARG and the npm RUN. The label lets `docker image inspect`
 # report the version.
 ARG CLAUDE_CODE_VERSION
+ARG BACKLOG_MD_VERSION
 LABEL dev.ralph.claude-code-version="${CLAUDE_CODE_VERSION}"
+LABEL dev.ralph.backlog-md-version="${BACKLOG_MD_VERSION}"
 RUN { echo "${CLAUDE_CODE_VERSION}" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' \
     || { echo "CLAUDE_CODE_VERSION must be a concrete X.Y.Z, got '${CLAUDE_CODE_VERSION}'" >&2; exit 1; }; } \
-  && npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} backlog.md \
-  && claude --version | grep -qF "${CLAUDE_CODE_VERSION}"
+  && { echo "${BACKLOG_MD_VERSION}" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' \
+    || { echo "BACKLOG_MD_VERSION must be a concrete X.Y.Z, got '${BACKLOG_MD_VERSION}'" >&2; exit 1; }; } \
+  && npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} backlog.md@${BACKLOG_MD_VERSION} \
+  && claude --version | grep -qF "${CLAUDE_CODE_VERSION}" \
+  && backlog --version | grep -qxF "${BACKLOG_MD_VERSION}"
 
 # ---- uv + Python 3.14 (required by Ralph orchestrator regardless of project language) ----
 # Bumping UV_VERSION changes this layer's cache key, so the next build recopies

@@ -10,6 +10,11 @@
       // `npm view @anthropic-ai/claude-code version`; the changed value
       // invalidates the npm layer on the next image build.
       "CLAUDE_CODE_VERSION": "2.1.283",
+      // Pinned the same way, in the same npm step: every Ralph iteration drives
+      // `backlog`, and a new major changes its output and flags under Ralph.
+      // Bump deliberately, to a release Ralph supports; the changed value
+      // re-runs the npm step, so Claude Code is reinstalled with it.
+      "BACKLOG_MD_VERSION": "1.57.4",
       // Pinned for the same reason, and bumped deliberately to a uv release:
       // uv runs the orchestrator, installs the interpreter and executes every
       // PEP 723 script, so a frozen copy surfaces as a confusing resolver
