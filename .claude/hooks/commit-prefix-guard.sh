@@ -102,21 +102,28 @@ def commit_msg($s; $j):
 # <<< shared command lexer
 # Directory each simple command of $s runs in, from $cwd, or null when it cannot
 # be told: a literal `cd <dir>` applies when it runs outside parentheses and
-# pipes and reaches the next command through &&, ; or a newline; any other
-# cd/pushd/popd, or a GIT_DIR=/GIT_WORK_TREE= word, leaves the rest unknown.
+# pipes, reaches the next command through &&, ; or a newline and no || precedes
+# it in its and-or list; a cd that only runs after && lasts to the end of that
+# list. Any other cd/pushd/popd, or a GIT_DIR=/GIT_WORK_TREE= assignment, leaves
+# the rest unknown.
 def literal: . != "" and . != "-" and (test("\\A~|[$`*?\\[]") | not);
 def chdir($p): if . == null or ($p | literal | not) then null elif $p | startswith("/") then $p else . + "/" + $p end;
 def cdarg: .[1:] | until((.[0] // "") | test("\\A-[LPe@]+\\z") | not; .[1:])
   | (if .[0] == "--" then .[1:] else . end) | if length == 1 then .[0] else "" end;
 def rundirs($s; $cwd):
-  reduce range(0; $s | length) as $j ({d: $cwd, depth: 0, out: []};
-    $s[$j] as $g | ($s[$j + 1].op // "\n") as $next | ($g.w | prog) as $p
+  reduce range(0; $s | length) as $j ({d: $cwd, depth: 0, alt: false, tail: false, out: []};
+    $s[$j] as $g | ($s[$j + 1].op // "\n") as $next | ($g.w | prog) as $p0
+    | ($p0 | if .[0] == "builtin" then .[1:] else . end) as $p
+    | ($g.w[:($g.w | length) - ($p0 | length)] + (if $p0[0] == "export" then $p0[1:] else [] end)) as $env
+    | (if $g.op == "&&" or $g.op == "||" or $g.op == "|" or $g.op == "|&" then .
+       else (if .tail then .d = null else . end) | .tail = false | .alt = false end)
+    | (if $g.op == "||" then .alt = true else . end)
     | .depth += (if $g.op == "(" then 1 elif $g.op == ")" then -1 else 0 end)
-    | (if any($g.w[]; test("\\AGIT_(DIR|WORK_TREE)=")) then .d = null else . end)
+    | (if any($env[]; test("\\AGIT_(DIR|WORK_TREE)=")) then .d = null else . end)
     | .out += [.d]
     | if ($p[0] // "") | test("\\A(cd|pushd|popd)\\z") | not then .
-      elif $p[0] == "cd" and .depth == 0 and ($g.pin | not) and ($next | test("\\A(&&|;|\n)\\z"))
-      then .d |= chdir($p | cdarg)
+      elif $p[0] == "cd" and .depth == 0 and ($g.pin | not) and (.alt | not) and ($next | test("\\A(&&|;|\n)\\z"))
+      then .d |= chdir($p | cdarg) | .tail = (.tail or $g.op == "&&")
       else .d = null end)
   | .out;
 # The directory and --git-dir a git invocation reads its branch from, after its

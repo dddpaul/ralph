@@ -112,10 +112,10 @@ def test_msg_guard_denies_real_commit(command: str) -> None:
     "command",
     [
         f'gh pr list --search "{TRAILER}"',
-        f"gh -R owner/repo pr view 5 --comments # {TRAILER}",
-        f"gh repo view owner/repo --json description # {TRAILER}",
+        f'gh -R owner/repo pr view 5 --comments # {TRAILER}',
+        f'gh repo view owner/repo --json description # {TRAILER}',
         f'gh -R owner/repo issue create --body "pr create {TRAILER}"',
-        f"gh pr -R owner/repo list --label create # {TRAILER}",
+        f'gh pr -R owner/repo list --label create # {TRAILER}',
     ],
 )
 def test_msg_guard_ignores_non_pr_create_gh(command: str) -> None:
@@ -402,6 +402,11 @@ def trees(tmp_path: Path) -> dict[str, Path]:
         ("cd {other} && cd ../main/wt && git commit -m {s}", "task-349: x", False),
         ("git -C {other} commit -m {s}", "anything", False),
         ("cd {other} && git commit -m {s}", "anything", False),
+        ("builtin cd {wt} && git commit -m {s}", "task-349: x", False),
+        ("builtin cd {wt} && git commit -m {s}", "task-350: x", True),
+        ("true && cd {wt} && git commit -m {s}", "task-350: x", True),
+        ("git commit -m {s}", "GIT_DIR=x", True),
+        ("echo GIT_DIR=x; git commit -m {s}", "bad", True),
         (
             "git -C {wt} commit -m {s} && git commit -m 'task-350: y'",
             "task-349: x",
@@ -449,6 +454,9 @@ def test_prefix_guard_starts_from_payload_cwd(
         "cd {main} || exit; git commit -m bad",
         "GIT_DIR={main}/.git git commit -m bad",
         "GIT_WORK_TREE={main} git commit -m bad",
+        "export GIT_DIR={main}/.git; git commit -m bad",
+        "true || cd {main} && git commit -m bad",
+        "true && cd {main}; git commit -m bad",
         "git -C {plain} commit -m bad",
         "cd {plain} && git commit -m bad",
     ],
