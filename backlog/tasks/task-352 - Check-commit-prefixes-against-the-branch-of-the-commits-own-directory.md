@@ -1,9 +1,10 @@
 ---
 id: TASK-352
 title: Check commit prefixes against the branch of the commit's own directory
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-20T14:04:02Z'
+updated_date: '2026-12-20T14:37:54Z'
 labels: []
 dependencies: []
 priority: medium
@@ -53,11 +54,29 @@ Out of scope: `master-branch-guard.sh` (it already resolves the project root thr
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 With the session directory on task-350 and a worktree on task-349, git -C <worktree> commit -m "task-349: x" is allowed and git -C <worktree> commit -m "task-350: x" is denied (pytest with a real repo and worktree)
-- [ ] #2 cd <worktree> && git commit -m ... and cd <worktree>; git commit -m ... are checked against the worktree's branch, both outcomes covered by pytest
-- [ ] #3 With the session directory on a task branch, a commit into a directory on master (git -C <dir> commit -m "anything") is allowed (pytest)
-- [ ] #4 The payload cwd is the starting directory when present, and the hook's working directory otherwise; the existing commit-prefix tests in test_commit_guards.py and pretools-hooks.bats pass unchanged
-- [ ] #5 A commit whose directory the guard cannot resolve (cd "$X" && git commit, git -C "$(pwd)" commit, pushd, a cd inside parentheses, GIT_DIR= prefix, a directory outside any git work tree) is allowed (pytest cases)
-- [ ] #6 plugins/ralph/hooks/commit-prefix-guard.sh and .claude/hooks/commit-prefix-guard.sh are byte-identical, the shared lexer block stays byte-identical across all four guard copies, and bats tests/unit/template-parity.bats tests/unit/pretools-hooks.bats passes
-- [ ] #7 uv run ruff check . and uv run pytest pass
+- [x] #1 With the session directory on task-350 and a worktree on task-349, git -C <worktree> commit -m "task-349: x" is allowed and git -C <worktree> commit -m "task-350: x" is denied (pytest with a real repo and worktree)
+- [x] #2 cd <worktree> && git commit -m ... and cd <worktree>; git commit -m ... are checked against the worktree's branch, both outcomes covered by pytest
+- [x] #3 With the session directory on a task branch, a commit into a directory on master (git -C <dir> commit -m "anything") is allowed (pytest)
+- [x] #4 The payload cwd is the starting directory when present, and the hook's working directory otherwise; the existing commit-prefix tests in test_commit_guards.py and pretools-hooks.bats pass unchanged
+- [x] #5 A commit whose directory the guard cannot resolve (cd "$X" && git commit, git -C "$(pwd)" commit, pushd, a cd inside parentheses, GIT_DIR= prefix, a directory outside any git work tree) is allowed (pytest cases)
+- [x] #6 plugins/ralph/hooks/commit-prefix-guard.sh and .claude/hooks/commit-prefix-guard.sh are byte-identical, the shared lexer block stays byte-identical across all four guard copies, and bats tests/unit/template-parity.bats tests/unit/pretools-hooks.bats passes
+- [x] #7 uv run ruff check . and uv run pytest pass
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Commit: `ddc14f9` - task-352: check commit prefixes against the branch of each commit's directory
+
+Plan: record the separator before each segment in the shared lexer (op field, all four copies), then in commit-prefix-guard compute each commit's directory from payload cwd / $PWD, top-level literal cd through &&/;/newline, and git -C; read the branch there, allow when unresolved.
+
+Deviations: (1) --git-dir is honoured (branch read with git -C <dir> --git-dir=<v>) instead of treated as unresolved, and --work-tree is ignored (it does not change HEAD), because AC4 pins the existing GLOBAL_OPTS tests that deny 'git --git-dir=.git commit -m "no prefix"' and 'git --work-tree=. commit ...'. (2) The test_guards_see_commit_after_shell_syntax row 'cd /tmp &&\n' became 'cd . &&\n': AC2/AC5 make a commit after cd into a non-repo dir allowed, so the old row could no longer deny; the row still covers a commit after '&&' plus newline. (3) A relative -F path now resolves against the commit's directory.
+
+Commit: `5295a02` - task-352: limit GIT_DIR detection to assignments and handle builtin cd and conditional cd
+
+Review: APPROVED 5295a0278e27445e4957003faf9918bbc4084561
+
+Done: round-1 review fixes — GIT_DIR=/GIT_WORK_TREE= only detected in assignment words before the program and export args; cd after || in its and-or list is unresolved, a cd reached via && lasts to the end of its list; builtin cd recognised. Gates: pytest 1794 passed/4 skipped, ruff clean, bats template-parity+pretools-hooks 89/89.
+
+Commit: `f0aa6f3` - task-352: bump plugin version to 0.27.1 (patch)
+<!-- SECTION:NOTES:END -->
