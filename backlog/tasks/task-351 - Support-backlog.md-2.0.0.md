@@ -4,6 +4,7 @@ title: Support backlog.md 2.0.0
 status: To Do
 assignee: []
 created_date: '2026-12-20T08:33:17Z'
+updated_date: '2026-12-20T09:52:01Z'
 labels: []
 dependencies:
   - TASK-349
@@ -52,3 +53,9 @@ Already unaffected: task-validator and ralph-review read task files, not CLI out
 - [ ] #7 The template devcontainer.json and this repo's .devcontainer/devcontainer.json set BACKLOG_MD_VERSION to 2.0.0, and on a host with docker a fresh assembly builds and 'docker run --rm <image> backlog --version' prints 2.0.0; recorded in the notes (host-run)
 - [ ] #8 uv run ruff check . and uv run pytest pass with backlog.md 1.57.4, and the backlog-dependent tests also pass with 2.0.0 first on PATH (recorded in the notes)
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+From the TASK-349 review: ralph-init SKILL.md's host prerequisites still install backlog.md with no version (npm install -g backlog.md, near the top of SKILL.md). The devcontainer pin is BACKLOG_MD_VERSION in devcontainer.json since 0.27.0 (TASK-349); when this task lifts it to 2.0.0, also say which backlog.md versions a host may run (TASK-350's preflight refuses a CLI without --json and names the minimum release).
+<!-- SECTION:NOTES:END -->
