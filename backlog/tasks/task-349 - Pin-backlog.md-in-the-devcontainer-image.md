@@ -4,7 +4,7 @@ title: Pin backlog.md in the devcontainer image
 status: In Progress
 assignee: []
 created_date: '2026-12-20T08:32:42Z'
-updated_date: '2026-12-20T08:56:13Z'
+updated_date: '2026-12-20T09:25:34Z'
 labels: []
 dependencies: []
 priority: high
@@ -60,7 +60,7 @@ Supporting backlog.md 2.0.0 (TASK-351). TASK-348's `--allow-scripts` change to t
 - [x] #4 Every fresh assembly of every flavour passes all six detectors (test)
 - [x] #5 ralph-init SKILL.md documents the pin in Init and runs the detector in U2 (status 'skipped (assembled; unpinned backlog)'), U3, U4 (confirm-only patch, never-downgrade for BACKLOG_MD_VERSION) and U5 (labels), with a test that greps each
 - [x] #6 This repo's .devcontainer/Dockerfile and .devcontainer/devcontainer.json carry the same pin
-- [ ] #7 On a host with docker, a build of a fresh assembly with the template build args succeeds and 'docker run --rm <image> backlog --version' prints 1.57.4; the command and output are recorded in the task notes (the devcontainer cannot run docker, so the host runs this AC)
+- [x] #7 On a host with docker, a build of a fresh assembly with the template build args succeeds and 'docker run --rm <image> backlog --version' prints 1.57.4; the command and output are recorded in the task notes (the devcontainer cannot run docker, so the host runs this AC)
 - [x] #8 uv run ruff check . and uv run pytest pass
 <!-- AC:END -->
 
@@ -90,4 +90,8 @@ Then: backlog task edit 349 --check-ac 7 --append-notes "AC #7: <command> -> <ou
 Follow-up: the live .devcontainer/Dockerfile still builds FROM node:20 (outdated-node-base.sh flags it). That predates this task; it needs a separate task for the live repo base.
 
 Review: APPROVED 7b850e870fe346d39d32640e63ac253ca14c42d9 (task-reviewer; AC #7 deferred to host — not Done, not merged until the host result is recorded)
+
+AC #7 (host run): fresh node assembly of the task-349 templates (unchanged by the rebase onto 834be7a); docker build --build-arg TZ=UTC --build-arg CLAUDE_CODE_VERSION=2.1.283 --build-arg BACKLOG_MD_VERSION=1.57.4 --build-arg UV_VERSION=0.12.19 --build-arg ZSH_IN_DOCKER_VERSION=1.2.0 -> exit 0; docker run --rm <image> backlog --version -> 1.57.4; image label dev.ralph.backlog-md-version -> 1.57.4. The npm step still prints the install-scripts notice for @anthropic-ai/claude-code (TASK-348).
+
+Rebased onto master 834be7a (TASK-350): b0cce11 -> 9df1f29, 7b850e8 -> cfbb168, 478eb0c -> 40774e7. The review below replaces the one recorded at 7b850e8.
 <!-- SECTION:NOTES:END -->
