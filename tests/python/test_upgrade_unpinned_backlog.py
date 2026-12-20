@@ -353,3 +353,22 @@ def test_skill_md_runs_the_detector_on_upgrade() -> None:
         assert label in u4, label
         assert label in u5, label
     assert "sudoers, node base, backlog" in u5
+
+
+def test_skill_md_version_pin_patch_leaves_backlog_to_its_own_offer() -> None:
+    # The Claude Code version-pin patch must not write ${BACKLOG_MD_VERSION}
+    # without its ARG: the stage would see an empty value and fail every build.
+    # It writes the pre-349 npm RUN, which the backlog offer then pins (the
+    # pre-349 patch test above shows that result equals a fresh assembly).
+    u4 = _upgrade_section()
+    u4 = u4[u4.index("### U4") : u4.index("### U5")]
+    pin = u4[u4.index("**Claude Code version pin on upgrade:**") : u4.index("Whenever the pin changed")]
+    assert "This patch leaves backlog.md alone" in pin
+    assert "write no `ARG BACKLOG_MD_VERSION`" in pin
+    assert "also carries the backlog.md pin" not in u4
+    offer = u4[u4.index("**Unpinned backlog.md on upgrade:**") :]
+    offer = offer[: offer.index("All seven Dockerfile outcomes")]
+    assert "If the version-pin patch above was accepted in this run" not in offer
+    assert "this offer is the only place the backlog.md pin is written on upgrade" in offer
+    steps = re.findall(r"^(\d+)\. ", offer, flags=re.MULTILINE)
+    assert steps == ["1", "2", "3", "4", "5"]
