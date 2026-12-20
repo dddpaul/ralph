@@ -189,13 +189,17 @@ def test_merge_shim_refuses_invalid_json(tmp_path: Path) -> None:
     assert settings.read_text(encoding="utf-8") == "{not json"
 
 
+BACKLOG_STUB = """echo '{"schemaVersion": 1, "kind": "task-list", "tasks": [{"id": "TASK-1", "status": "To Do"}]}'"""
+"""A ``backlog`` that lists one To Do task as ``task list --json`` does."""
+
+
 @pytest.fixture
 def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A project that passes every fail-fast check, with a stubbed backlog CLI."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     stub = bin_dir / "backlog"
-    stub.write_text('#!/bin/sh\necho "  TASK-1 - Something"\n', encoding="utf-8")
+    stub.write_text(f"#!/bin/sh\n{BACKLOG_STUB}\n", encoding="utf-8")
     stub.chmod(0o755)
     project = tmp_path / "project"
     (project / "backlog").mkdir(parents=True)

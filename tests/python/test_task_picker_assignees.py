@@ -1,6 +1,6 @@
 """The Ralph task picker skips To Do tasks held by someone else (TASK-314).
 
-``BacklogTask`` parses ``Assignee:`` from ``backlog task view --plain``,
+``BacklogTask`` reads ``assignees`` from ``backlog task <id> --json``,
 including several assignees. Default mode skips a candidate assigned to anyone
 besides the holder; a bare ``@claude`` counts as unassigned. The holder comes
 from ``SHARED_BACKLOG_HOLDER``, else ``git config ralph.holder``.
@@ -8,6 +8,8 @@ from ``SHARED_BACKLOG_HOLDER``, else ``git config ralph.holder``.
 
 from __future__ import annotations
 
+import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -20,32 +22,35 @@ def view(
     numeric: str,
     *,
     assignee: str | None = None,
-    status: str = "○ To Do",
+    status: str = "To Do",
     deps: str | None = None,
-) -> str:
-    lines = [
-        f"File: /x/backlog/tasks/task-{numeric} - t.md",
-        "",
-        f"Task TASK-{numeric} - t",
-        "=" * 50,
-        "",
-        f"Status: {status}",
-    ]
-    if assignee is not None:
-        lines.append(f"Assignee: {assignee}")
-    if deps is not None:
-        lines.append(f"Dependencies: {deps}")
-    lines += ["Created: 2026-11-04 14:54 (UTC)", "", "Description:", "-" * 50, "d"]
-    return "\n".join(lines) + "\n"
+) -> dict[str, object]:
+    """One task object as ``backlog ... --json`` prints it."""
+    return {
+        "id": f"TASK-{numeric}",
+        "title": "t",
+        "status": status,
+        "assignees": [a.strip() for a in assignee.split(",")] if assignee else [],
+        "dependencies": [d.strip() for d in deps.split(",")] if deps else [],
+    }
 
 
-def fake_backlog(monkeypatch: pytest.MonkeyPatch, views: dict[str, str]) -> None:
-    todo = "\n".join(f"  TASK-{n} - t" for n, v in views.items() if "To Do" in v)
+@pytest.fixture(params=[1, 2], ids=["schema1", "schema2"])
+def schema(request: pytest.FixtureRequest) -> int:
+    return int(request.param)
 
-    def stdout(args: list[str]) -> str:
+
+def fake_backlog(
+    monkeypatch: pytest.MonkeyPatch, views: dict[str, dict[str, object]], schema: int = 1
+) -> None:
+    todo = [v for v in views.values() if v["status"] == "To Do"]
+
+    def stdout(args: list[str]) -> str | None:
         if args[:2] == ["task", "list"]:
-            return f"To Do:\n{todo}\n" if todo else "No tasks found."
-        return views.get(args[1], f"Task {args[1]} not found.\n")
+            return json.dumps({"schemaVersion": schema, "kind": "task-list", "tasks": todo})
+        if args[1] not in views:
+            return None
+        return json.dumps({"schemaVersion": schema, "kind": "task-view", "task": views[args[1]]})
 
     monkeypatch.setattr(tasks, "_backlog_stdout", stdout)
 
@@ -61,17 +66,19 @@ def fake_backlog(monkeypatch: pytest.MonkeyPatch, views: dict[str, str]) -> None
     ],
 )
 def test_fetch_task_parses_assignees(
-    monkeypatch: pytest.MonkeyPatch, line: str | None, expected: tuple
+    monkeypatch: pytest.MonkeyPatch, schema: int, line: str | None, expected: tuple
 ) -> None:
-    fake_backlog(monkeypatch, {"7": view("7", assignee=line)})
+    fake_backlog(monkeypatch, {"7": view("7", assignee=line)}, schema)
     task = tasks.fetch_task("7")
     assert task is not None
     assert task.assignees == expected
 
 
-def test_parses_assignees_from_real_backlog_output(tmp_path: Path) -> None:
-    """The regex matches what the installed backlog CLI actually prints."""
-    if subprocess.run(["which", "backlog"], capture_output=True, check=False).returncode != 0:
+def test_reads_assignees_from_real_backlog_output(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The reader matches what the installed backlog CLI actually prints."""
+    if shutil.which("backlog") is None:
         pytest.skip("backlog CLI not installed")
 
     def run(*args: str) -> str:
@@ -82,10 +89,10 @@ def test_parses_assignees_from_real_backlog_output(tmp_path: Path) -> None:
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
     run("init", "picker", "--defaults")
     run("task", "create", "a", "-a", "@paul", "-a", "@claude")
-    assert tasks._parse_assignees(run("task", "view", "1", "--plain")) == (
-        "paul",
-        "claude",
-    )
+    monkeypatch.chdir(tmp_path)
+    task = tasks.fetch_task("1")
+    assert task is not None
+    assert task.assignees == ("paul", "claude")
 
 
 @pytest.mark.parametrize(
@@ -113,7 +120,7 @@ def test_held_by_other(
 
 
 def test_default_mode_skips_tasks_held_by_someone_else(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, schema: int
 ) -> None:
     fake_backlog(
         monkeypatch,
@@ -122,44 +129,47 @@ def test_default_mode_skips_tasks_held_by_someone_else(
             "2": view("2", assignee="@paul, @bob"),
             "3": view("3", assignee="@claude"),
         },
+        schema,
     )
     assert tasks.pick_next_task(holder="paul") == "TASK-3"
 
 
 def test_default_mode_takes_the_holders_own_task(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, schema: int
 ) -> None:
     fake_backlog(
         monkeypatch,
         {"1": view("1", assignee="@bob"), "2": view("2", assignee="@paul, @claude")},
+        schema,
     )
     assert tasks.pick_next_task(holder="paul") == "TASK-2"
 
 
 def test_default_mode_without_holder_skips_every_real_assignee(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, schema: int
 ) -> None:
-    fake_backlog(monkeypatch, {"1": view("1", assignee="@paul"), "2": view("2")})
+    fake_backlog(monkeypatch, {"1": view("1", assignee="@paul"), "2": view("2")}, schema)
     assert tasks.pick_next_task() == "TASK-2"
 
 
 def test_default_mode_returns_none_when_every_task_is_held(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, schema: int
 ) -> None:
-    fake_backlog(monkeypatch, {"1": view("1", assignee="@bob")})
+    fake_backlog(monkeypatch, {"1": view("1", assignee="@bob")}, schema)
     assert tasks.pick_next_task(holder="paul") is None
 
 
 def test_bare_claude_task_with_done_dependencies_is_picked(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, schema: int
 ) -> None:
     fake_backlog(
         monkeypatch,
         {
             "1": view("1", assignee="@claude", deps="TASK-9"),
             "2": view("2"),
-            "9": view("9", status="✔ Done"),
+            "9": view("9", status="Done"),
         },
+        schema,
     )
     assert tasks.pick_next_task(holder="paul") == "TASK-1"
 

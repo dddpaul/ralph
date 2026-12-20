@@ -2,14 +2,14 @@
 
 Two modes, matching ``ralph.sh``:
 
-* **Default**: query ``backlog task list -s "To Do" --plain``, then iterate
+* **Default**: query ``backlog task list -s "To Do" --json``, then iterate
   candidates in ascending numeric ID order. Return the first candidate
   whose dependencies are all in ``Done`` status. Bash relied on the agent
   to enforce dependency order; the Python port pins it explicitly so the
   loop cannot launch a blocked task even if the agent is misbehaving.
   Candidates held by someone else are skipped too: a task whose
-  ``Assignee:`` line names anyone besides the holder and ``@claude`` is
-  taken. A bare ``@claude`` counts as unassigned.
+  ``assignees`` name anyone besides the holder and ``@claude`` is taken. A
+  bare ``@claude`` counts as unassigned.
 
 * **Whitelist (``--tasks``)**: iterate the user-supplied IDs in the order
   they were given, return the first one still in ``To Do``. This REPLACES
@@ -21,10 +21,19 @@ same run left in ``To Do`` (TASK-324).
 
 Both modes return ``None`` when no candidate is available, which the
 orchestrator surfaces as ``EXIT_REASON="all tasks done"``.
+
+Every read goes through ``--json`` (TASK-350): ``backlog task <id> --json``
+prints ``{"schemaVersion": N, "kind": "task-view", "task": {...}}`` and
+``backlog task list -s <status> --json`` prints ``{..., "kind": "task-list",
+"tasks": [...]}``. Only ``id``, ``status``, ``assignees`` and ``dependencies``
+are read, and any ``schemaVersion`` is accepted. The ``--plain`` layout is not
+parsed: no backlog.md prints the dependency list on a line of its own, and
+2.0.0 joins the status and assignee fields into one line.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -43,16 +52,17 @@ class BacklogTask:
     assignees: tuple[str, ...] = ()
 
 
-_TASK_ID_RE = re.compile(r"\bTASK-(\d+)\b")
-_STATUS_LINE_RE = re.compile(r"^Status:\s*(.+)$", re.MULTILINE)
-_DEPENDENCIES_LINE_RE = re.compile(r"^Dependencies:\s*(.+)$", re.MULTILINE)
-_ASSIGNEE_LINE_RE = re.compile(r"^Assignee:\s*(.+)$", re.MULTILINE)
+_TASK_ID_RE = re.compile(r"\bTASK-(\d+)\b", re.IGNORECASE)
 
 UNASSIGNED_ASSIGNEE = "claude"
 """A bare ``@claude`` assignee is the agent itself, so it holds nothing."""
 
+MIN_BACKLOG_VERSION = "1.49.0"
+"""The oldest backlog.md whose ``--json`` output carries the fields read here."""
 
-def _backlog_stdout(args: list[str]) -> str:
+
+def _backlog_stdout(args: list[str]) -> str | None:
+    """Return the stdout of ``backlog <args>``, or ``None`` if it is missing or fails."""
     try:
         result = subprocess.run(
             ["backlog", *args],
@@ -61,37 +71,68 @@ def _backlog_stdout(args: list[str]) -> str:
             check=False,
         )
     except FileNotFoundError:
-        return ""
-    return result.stdout
+        return None
+    return result.stdout if result.returncode == 0 else None
 
 
-def _parse_status(view_output: str) -> str:
-    match = _STATUS_LINE_RE.search(view_output)
-    if match is None:
-        return ""
-    tail = match.group(1).strip()
-    return re.sub(r"^[^A-Za-z]*", "", tail)
+def backlog_json(args: list[str]) -> dict[str, object] | None:
+    """Run ``backlog <args> --json`` and return the parsed JSON object.
+
+    Returns ``None`` when the CLI is missing, exits non-zero (a missing task
+    exits 1), or prints something other than a JSON object.
+    """
+    out = _backlog_stdout([*args, "--json"])
+    if out is None:
+        return None
+    try:
+        payload: object = json.loads(out)
+    except ValueError:
+        return None
+    return payload if isinstance(payload, dict) else None
 
 
-def _parse_dependencies(view_output: str) -> tuple[str, ...]:
-    match = _DEPENDENCIES_LINE_RE.search(view_output)
-    if match is None:
-        return ()
-    ids = _TASK_ID_RE.findall(match.group(1))
-    return tuple(f"TASK-{n}" for n in ids)
+def _task_id(raw: object) -> str | None:
+    match = _TASK_ID_RE.fullmatch(str(raw).strip())
+    return f"TASK-{match.group(1)}" if match else None
+
+
+def _str_list(raw: object) -> list[str]:
+    return [str(item) for item in raw] if isinstance(raw, list) else []
 
 
 def _normalize_assignee(raw: str) -> str:
     return raw.strip().strip("'\"").lstrip("@").strip()
 
 
-def _parse_assignees(view_output: str) -> tuple[str, ...]:
-    """Return the ``Assignee:`` names without the leading ``@``."""
-    match = _ASSIGNEE_LINE_RE.search(view_output)
-    if match is None:
-        return ()
-    names = (_normalize_assignee(part) for part in match.group(1).split(","))
-    return tuple(name for name in names if name)
+def task_from_json(raw: object) -> BacklogTask | None:
+    """Build a ``BacklogTask`` from one task object of the ``--json`` output."""
+    if not isinstance(raw, dict):
+        return None
+    tid = _task_id(raw.get("id", ""))
+    if tid is None:
+        return None
+    status = raw.get("status")
+    dependencies = (_task_id(dep) for dep in _str_list(raw.get("dependencies")))
+    assignees = (_normalize_assignee(name) for name in _str_list(raw.get("assignees")))
+    return BacklogTask(
+        id=tid,
+        status=status if isinstance(status, str) else "",
+        dependencies=tuple(dep for dep in dependencies if dep),
+        assignees=tuple(name for name in assignees if name),
+    )
+
+
+def list_tasks(status: str) -> list[BacklogTask] | None:
+    """Return the tasks ``backlog task list -s <status> --json`` prints.
+
+    Returns ``None`` when the listing fails or is not JSON in the CLI's shape.
+    """
+    payload = backlog_json(["task", "list", "-s", status])
+    raw_tasks = payload.get("tasks") if payload is not None else None
+    if not isinstance(raw_tasks, list):
+        return None
+    found = (task_from_json(raw) for raw in raw_tasks)
+    return [task for task in found if task is not None]
 
 
 def resolve_holder(cwd: Path | None = None) -> str | None:
@@ -125,21 +166,15 @@ def held_by_other(task: BacklogTask, holder: str | None) -> bool:
     return any(name not in own for name in task.assignees)
 
 
+def _sorted_ids(status: str) -> list[str]:
+    """Return the ``status`` task IDs, unique, in ascending numeric order."""
+    ids = {task.id for task in list_tasks(status) or []}
+    return sorted(ids, key=lambda tid: int(tid.removeprefix("TASK-")))
+
+
 def _list_todo_ids() -> list[str]:
     """Return ``To Do`` task IDs in ascending numeric order."""
-    out = _backlog_stdout(["task", "list", "-s", "To Do", "--plain"])
-    if not out or "No tasks found" in out:
-        return []
-    ids = _TASK_ID_RE.findall(out)
-    seen: set[str] = set()
-    unique: list[str] = []
-    for raw in ids:
-        if raw in seen:
-            continue
-        seen.add(raw)
-        unique.append(raw)
-    unique.sort(key=int)
-    return [f"TASK-{n}" for n in unique]
+    return _sorted_ids("To Do")
 
 
 def done_task_ids() -> list[str]:
@@ -147,22 +182,9 @@ def done_task_ids() -> list[str]:
 
     Used by the orchestrator's iteration loop to compute the DONE_BEFORE /
     DONE_AFTER diff that populates ``StatusFile.tasks_done``. Bash uses
-    ``backlog task list -s "Done" --plain | grep -o 'TASK-[0-9]*' | sort -u``;
-    the Python port does the equivalent via :data:`_TASK_ID_RE`.
+    ``backlog task list -s "Done" --plain | grep -o 'TASK-[0-9]*' | sort -u``.
     """
-    out = _backlog_stdout(["task", "list", "-s", "Done", "--plain"])
-    if not out or "No tasks found" in out:
-        return []
-    ids = _TASK_ID_RE.findall(out)
-    seen: set[str] = set()
-    unique: list[str] = []
-    for raw in ids:
-        if raw in seen:
-            continue
-        seen.add(raw)
-        unique.append(raw)
-    unique.sort(key=int)
-    return [f"TASK-{n}" for n in unique]
+    return _sorted_ids("Done")
 
 
 def current_in_progress_task() -> str | None:
@@ -179,11 +201,8 @@ def current_in_progress_task() -> str | None:
     stuck at the last-picked task; this restores the null-clearing contract
     the ``ralph-status`` / ``ralph-status-watch`` skills read (TASK-200).
     """
-    out = _backlog_stdout(["task", "list", "-s", "In Progress", "--plain"])
-    if not out or "No tasks found" in out:
-        return None
-    match = _TASK_ID_RE.search(out)
-    return match.group(0) if match else None
+    in_progress = list_tasks("In Progress")
+    return in_progress[0].id if in_progress else None
 
 
 def count_remaining(whitelist: list[str] | None = None) -> int:
@@ -195,39 +214,27 @@ def count_remaining(whitelist: list[str] | None = None) -> int:
         count = 0
         for raw in whitelist:
             task = fetch_task(raw)
-            if task is not None and "To Do" in task.status:
+            if task is not None and task.status == "To Do":
                 count += 1
         return count
     return len(_list_todo_ids())
 
 
 def fetch_task(task_id: str) -> BacklogTask | None:
-    """Resolve ``task_id`` to a ``BacklogTask`` via ``backlog task <id> --plain``.
+    """Resolve ``task_id`` to a ``BacklogTask`` via ``backlog task <id> --json``.
 
     Accepts either a bare numeric ``"152"`` or a ``"TASK-152"`` form. Returns
     ``None`` when the task is missing or the CLI is unavailable.
     """
     numeric = task_id.removeprefix("TASK-")
-    out = _backlog_stdout(["task", numeric, "--plain"])
-    if not out:
-        return None
-    if re.search(rf"^Task {re.escape(numeric)} not found\.$", out, re.MULTILINE):
-        return None
-    status = _parse_status(out)
-    dependencies = _parse_dependencies(out)
-    assignees = _parse_assignees(out)
-    return BacklogTask(
-        id=f"TASK-{numeric}",
-        status=status,
-        dependencies=dependencies,
-        assignees=assignees,
-    )
+    payload = backlog_json(["task", numeric])
+    return task_from_json(payload.get("task")) if payload is not None else None
 
 
 def _all_dependencies_done(task: BacklogTask) -> bool:
     for dep in task.dependencies:
         dep_task = fetch_task(dep)
-        if dep_task is None or "Done" not in dep_task.status:
+        if dep_task is None or dep_task.status != "Done":
             return False
     return True
 
@@ -258,7 +265,7 @@ def pick_next_task(
             if f"TASK-{raw.removeprefix('TASK-')}" in exclude:
                 continue
             task = fetch_task(raw)
-            if task is not None and "To Do" in task.status:
+            if task is not None and task.status == "To Do":
                 return task.id
         return None
 
