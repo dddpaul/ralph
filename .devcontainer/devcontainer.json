@@ -9,7 +9,7 @@
       // (and eventually rejects newer models). Bump deliberately to
       // `npm view @anthropic-ai/claude-code version`; the changed value
       // invalidates the npm layer on the next image build.
-      "CLAUDE_CODE_VERSION": "2.1.283",
+      "CLAUDE_CODE_VERSION": "2.1.358",
       // Pinned the same way, in the same npm step: every Ralph iteration drives
       // `backlog`, and a new major changes its output and flags under Ralph.
       // Bump deliberately, to a release Ralph supports; the changed value
