@@ -1,10 +1,10 @@
 ---
 id: TASK-353
 title: Default Ralph and refine model to Opus 5.6 (claude-opus-5-6)
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-27T13:07:37Z'
-updated_date: '2026-12-27T13:53:27Z'
+updated_date: '2026-12-27T14:02:14Z'
 labels: []
 dependencies: []
 priority: medium
@@ -81,4 +81,12 @@ Plan: swap the model ID in 2 argparse defaults, 2 tests and 3 docs; swap the pin
 Pin is 2.1.358, not 2.1.352: in the image, 2.1.352 still printed unrecognized_model for claude-opus-5-6 (as for a made-up ID); 2.1.358 did not, and it is the current npm latest. It is a warning, not a rejection: logged-in 2.1.352 on the host did get a reply from claude-opus-5-6.
 Live check: rebuilt with `devcontainer up --remove-existing-container`; in the container `claude --version` = 2.1.358 (Claude Code), `backlog --version` = 1.57.4, and `claude -p --model claude-opus-5-6 "Reply with the single word: ok"` printed only `ok`, exit 0.
 Checks (host): ruff clean; pytest 1788 passed, 10 skipped.
+
+Commit: `7656450` - task-353: default Ralph and refine to Opus 5.6 and pin Claude Code 2.1.358
+
+Review: APPROVED 7656450cb20b0701b83e4de66f2e1516441cd114
+
+Commit: `72dcd2b` - task-353: bump plugin version to 0.27.2 (patch)
+
+Default model is claude-opus-5-6 and the devcontainer pin is Claude Code 2.1.358.
 <!-- SECTION:NOTES:END -->
