@@ -110,25 +110,36 @@ SCRIPT
   export PATH="$TEST_DIR/bin:$PATH"
 }
 
+# Mock backlog that answers `task list -s <status> --json` and
+# `task <n> --json` in the CLI's JSON shape, read from the test repo's task files
+# (mock_opencode_completes_all edits those files).
 mock_backlog_list() {
   mkdir -p "$TEST_DIR/bin"
-  cat > "$TEST_DIR/bin/backlog" <<'SCRIPT'
+  cat > "$TEST_DIR/bin/backlog" <<EOF
 #!/bin/bash
-if [[ "$1" == "task" && "$2" == "list" ]]; then
-  # Count To Do tasks
-  TODO_COUNT=$(find backlog/tasks -name "*.md" -exec grep -l "status: To Do" {} \; 2>/dev/null | wc -l)
-  
-  if [[ "$TODO_COUNT" -eq 0 ]]; then
-    echo "No tasks found"
-  else
-    find backlog/tasks -name "*.md" -exec grep -l "status: To Do" {} \; | while read f; do
-      ID=$(grep "^id:" "$f" | cut -d' ' -f2)
-      TITLE=$(grep "^title:" "$f" | cut -d' ' -f2-)
-      echo "$ID - $TITLE"
-    done
-  fi
-else
-  echo "backlog mocked"
+dir="$TEST_REPO/backlog/tasks"
+EOF
+  cat >> "$TEST_DIR/bin/backlog" <<'SCRIPT'
+field() {
+  sed -n "s/^$1: *//p" "$2" | head -1
+}
+task_json() {
+  echo "{\"id\":\"$(field id "$1")\",\"title\":\"$(field title "$1")\",\"status\":\"$(field status "$1")\",\"assignees\":[],\"dependencies\":[]}"
+}
+if [[ "$1 $2 $3" == "task list -s" && "$5" == "--json" ]]; then
+  tasks=""
+  for f in "$dir"/*.md; do
+    [[ "$(field status "$f")" == "$4" ]] || continue
+    tasks="$tasks${tasks:+,}$(task_json "$f")"
+  done
+  echo "{\"schemaVersion\":1,\"kind\":\"task-list\",\"tasks\":[$tasks]}"
+elif [[ "$1" == "task" && "$3" == "--json" ]]; then
+  for f in "$dir"/*.md; do
+    [[ "$(field id "$f")" == "TASK-${2#TASK-}" ]] || continue
+    echo "{\"schemaVersion\":1,\"kind\":\"task-view\",\"task\":$(task_json "$f")}"
+    exit 0
+  done
+  exit 1
 fi
 SCRIPT
   chmod +x "$TEST_DIR/bin/backlog"
@@ -208,4 +219,6 @@ SCRIPT
   # Verify completion
   [[ "$status" -eq 0 ]]
   [[ "$output" == *"Ralph"* ]]
+  TODO_COUNT=$(find backlog/tasks -name "*.md" -exec grep -l "status: To Do" {} \; | wc -l)
+  [[ "$TODO_COUNT" -eq 0 ]]
 }

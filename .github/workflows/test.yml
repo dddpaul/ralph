@@ -9,6 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # some Python tests read the git history and skip without it
 
       - name: Install bats
         run: sudo apt-get update && sudo apt-get install -y bats
@@ -17,14 +19,34 @@ jobs:
         with:
           node-version: 20
 
+      # Keep these two versions equal to BACKLOG_MD_VERSION and UV_VERSION in
+      # .devcontainer/devcontainer.json.
       - name: Install backlog CLI
-        run: npm install -g backlog.md
+        run: npm install -g backlog.md@1.57.4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.19"
+
+      # Each check runs even when an earlier one failed, so one broken suite
+      # does not hide the others; the job still fails.
+      - name: Run linter
+        if: ${{ !cancelled() }}
+        run: uv run ruff check .
 
       - name: Run unit tests
+        if: ${{ !cancelled() }}
         run: bats tests/unit/
 
       - name: Run integration tests
+        if: ${{ !cancelled() }}
         run: bats tests/integration/
 
       - name: Run e2e tests
+        if: ${{ !cancelled() }}
         run: bats tests/e2e/
+
+      - name: Run Python tests
+        if: ${{ !cancelled() }}
+        run: uv run pytest
