@@ -3,9 +3,10 @@ id: TASK-359
 title: >-
   Name the files that block shared-backlog commands and add a docs rule for
   editor changes
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-29T14:55:49Z'
+updated_date: '2026-12-29T15:52:53Z'
 labels: []
 dependencies: []
 priority: medium
@@ -38,12 +39,28 @@ The script must run under macOS bash 3.2 and with file names that hold spaces an
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 With uncommitted changes, sync, claim, integrate and renumber still refuse with the same exit code and list each changed tracked file
-- [ ] #2 A file with only whitespace changes is marked as such; a text change, a mode change, a deleted file and a staged new file are not
-- [ ] #3 A changed file with spaces and Cyrillic letters in its name is listed readably
-- [ ] #4 With more than 20 changed files the list stops at 20 and gives the number of the rest
-- [ ] #5 The refused command leaves git status, the stash list and the file contents unchanged
-- [ ] #6 CLAUDE.conventions.docs.md has the rules for whitespace-only changes, for text changes, and for editing notes during a Ralph run
-- [ ] #7 Tests in tests/python cover the refusal output
-- [ ] #8 uv run ruff check ., uv run pytest and bats tests/unit tests/integration tests/e2e pass
+- [x] #1 With uncommitted changes, sync, claim, integrate and renumber still refuse with the same exit code and list each changed tracked file
+- [x] #2 A file with only whitespace changes is marked as such; a text change, a mode change, a deleted file and a staged new file are not
+- [x] #3 A changed file with spaces and Cyrillic letters in its name is listed readably
+- [x] #4 With more than 20 changed files the list stops at 20 and gives the number of the rest
+- [x] #5 The refused command leaves git status, the stash list and the file contents unchanged
+- [x] #6 CLAUDE.conventions.docs.md has the rules for whitespace-only changes, for text changes, and for editing notes during a Ralph run
+- [x] #7 Tests in tests/python cover the refusal output
+- [x] #8 uv run ruff check ., uv run pytest and bats tests/unit tests/integration tests/e2e pass
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Plan: (1) shared-backlog.sh: a die_dirty helper prints the existing message, then lists changed tracked files from 'git status --porcelain -z' (names raw, so spaces and Cyrillic stay readable), marks whitespace-only ones, caps at 20; require_master_clean and cmd_renumber use it. (2) CLAUDE.conventions.docs.md section on changes the agent did not make. (3) README sentence. (4) tests/python/test_shared_backlog_dirty.py.
+
+Implemented: require_no_changes in shared-backlog.sh lists the changed tracked files (cap 20) and marks whitespace-only ones; the index is compared with HEAD as well, so a staged text change is never marked even when the working tree hides it. Results: ruff clean, pytest 1878 passed / 4 skipped, bats 288 ok. Not run under a real bash 3.2 (the container has bash 5.2); the code uses only 3.2 constructs.
+
+Commit: `d9f3775` - task-359: list the files that block shared-backlog commands and add a docs rule for editor changes
+
+Review: APPROVED b8e558cc4197603a2c29bcaae01ebdb2348339e9
+
+Reviewer built bash 3.2.57 (Linux, GNU tools): the script parses and the 14 new tests pass with it. Minor finding left as is: the manual test in the docs section (git diff -w shows no hunk) also fits mode-only and binary changes; the rule asks the user in every case.
+
+Commit: `85c37dd` - task-359: bump plugin version to 0.30.1 (patch)
+<!-- SECTION:NOTES:END -->

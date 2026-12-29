@@ -63,3 +63,11 @@ Prose in markdown documents is NOT hard-wrapped to a column limit.
 - **One paragraph = one physical line.** Do not insert manual line breaks (real `\n`) inside a paragraph to hit a column width. Write the paragraph as one long line and let the editor soft-wrap it.
 - **Why this is safe.** A single `\n` inside a paragraph renders as a space in CommonMark (Obsidian, Confluence), so removing hard wraps does NOT change the rendered output — only the source layout changes. Diffs stay clean (editing a paragraph touches one line, not the whole block) and the text is not "chopped up" by wraps when reading.
 - **Still on their own lines, as before:** the blank line between paragraphs (paragraph separator), list items (one marker per item), table rows, headings, code fences, and blockquotes (one `>` per quote-paragraph). A hard break is forbidden only inside a prose paragraph.
+
+### Changes you did not make
+
+Obsidian changes tracked notes by itself: its table editor re-aligns a whole table with spaces when one cell is edited. The user also edits notes while you work. When `git status` shows a change you did not make, or `scripts/shared-backlog.sh` refuses because of uncommitted changes and lists the files:
+
+- **Whitespace-only changes** (`git diff -w HEAD -- <file>` shows no hunk; the script marks such a file `(whitespace only)`): tell the user and ask whether to stash or discard them. Never do either silently: the file may be open in the editor, and spaces can carry meaning in Markdown (a hard line break, a nested list, a code block).
+- **Text changes** are the user's work. Keep them word for word, do not mix them into an unrelated task, and ask which task they belong to.
+- **Do not edit notes in the project folder while Ralph runs there.** Ralph switches branches in the same folder, so an edit lands on the task branch or blocks publishing. Remind the user of this before you start a run.
