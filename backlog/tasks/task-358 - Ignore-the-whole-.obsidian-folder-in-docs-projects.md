@@ -1,9 +1,11 @@
 ---
 id: TASK-358
 title: Ignore the whole .obsidian folder in docs projects
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-29T14:55:49Z'
+updated_date: '2026-12-29T15:10:42Z'
 labels: []
 dependencies: []
 priority: medium
@@ -45,12 +47,20 @@ An ignored folder is absent in a fresh clone. Two things read it as the sign of 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Init Step 3.9 adds the single line .obsidian/ to .gitignore, and in a scratch git repo with that block git status shows nothing for app.json, hotkeys.json and snippets/wide-tables.css
-- [ ] #2 Init for Documentation / Mixed writes docs_rules=on to .claude/task-reviewer.conf only when the file has no docs_rules line, and keeps the other lines
-- [ ] #3 Upgrade treats a project without .obsidian/ but with docs_rules=on as Documentation / Mixed in every step that used the folder check
-- [ ] #4 Upgrade appends .obsidian/ to .gitignore once, and adds docs_rules=on only when no docs_rules line exists; a second upgrade changes neither file
-- [ ] #5 Upgrade lists tracked .obsidian files and asks, with no as the default, before git rm -r --cached .obsidian; the files stay on disk
-- [ ] #6 The upgrade text warns that switching to an older task branch and back, or pulling in another clone, can overwrite or delete the local files, and says to back them up
-- [ ] #7 tests/python/test_obsidian_gitignore_entries.py covers the new Init block and the upgrade step
-- [ ] #8 uv run ruff check ., uv run pytest and bats tests/unit tests/integration tests/e2e pass
+- [x] #1 Init Step 3.9 adds the single line .obsidian/ to .gitignore, and in a scratch git repo with that block git status shows nothing for app.json, hotkeys.json and snippets/wide-tables.css
+- [x] #2 Init for Documentation / Mixed writes docs_rules=on to .claude/task-reviewer.conf only when the file has no docs_rules line, and keeps the other lines
+- [x] #3 Upgrade treats a project without .obsidian/ but with docs_rules=on as Documentation / Mixed in every step that used the folder check
+- [x] #4 Upgrade appends .obsidian/ to .gitignore once, and adds docs_rules=on only when no docs_rules line exists; a second upgrade changes neither file
+- [x] #5 Upgrade lists tracked .obsidian files and asks, with no as the default, before git rm -r --cached .obsidian; the files stay on disk
+- [x] #6 The upgrade text warns that switching to an older task branch and back, or pulling in another clone, can overwrite or delete the local files, and says to back them up
+- [x] #7 tests/python/test_obsidian_gitignore_entries.py covers the new Init block and the upgrade step
+- [x] #8 uv run ruff check ., uv run pytest and bats tests/unit tests/integration tests/e2e pass
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Plan: add scripts/docs-project.sh (detect/check/apply) used by Init Step 3.9 and Upgrade U2/U4; replace the per-machine step with an 'Obsidian folder on upgrade' step (append, warn, ask, untrack); rewrite tests/python/test_obsidian_gitignore_entries.py; README.
+
+Commit: `9aef36a` - task-358: ignore the whole .obsidian folder and mark docs projects with docs_rules=on
+<!-- SECTION:NOTES:END -->
