@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-29T13:12:12Z'
-updated_date: '2026-12-29T13:35:41Z'
+updated_date: '2026-12-29T13:43:32Z'
 labels: []
 dependencies: []
 priority: medium
@@ -87,17 +87,17 @@ The Ralph devcontainer cannot run docker, so the owner's host session runs the t
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Dockerfile.install.docs installs drawio-desktop 33.0.9 for amd64 and arm64, checks the package's SHA-256, and fails the build on another architecture
-- [ ] #2 Dockerfile.install.docs creates an executable /usr/local/bin/drawio-headless that runs drawio through xvfb-run with --no-sandbox
-- [ ] #3 The template devcontainer.json and this repo's .devcontainer/devcontainer.json both have --shm-size=1g in a one-line runArgs array and are identical
-- [ ] #4 A test merges a project file that already has --shm-size=1g with the new template and finds the flag exactly once
+- [x] #1 Dockerfile.install.docs installs drawio-desktop 33.0.9 for amd64 and arm64, checks the package's SHA-256, and fails the build on another architecture
+- [x] #2 Dockerfile.install.docs creates an executable /usr/local/bin/drawio-headless that runs drawio through xvfb-run with --no-sandbox
+- [x] #3 The template devcontainer.json and this repo's .devcontainer/devcontainer.json both have --shm-size=1g in a one-line runArgs array and are identical
+- [x] #4 A test merges a project file that already has --shm-size=1g with the new template and finds the flag exactly once
 - [ ] #5 Host check: in an image assembled from Dockerfile.base and the docs fragments, run with --shm-size=1g, drawio-headless -x -f png -o out.png sample.drawio writes a non-empty PNG (result recorded in the notes)
-- [ ] #6 ralph-init SKILL.md names drawio-headless, says existing docs projects add the block by hand, and no longer gives --shm-size=1g as an example of a project's own runArgs element
-- [ ] #7 CLAUDE.conventions.docs.md gives the drawio-headless PNG export command
-- [ ] #8 uv run ruff check ., uv run pytest and bats tests/unit tests/integration tests/e2e pass
-- [ ] #9 Dockerfile.install.docs installs PlantUML 1.2026.10 from the release jar, checks its SHA-256, installs default-jre-headless, graphviz and fonts-dejavu-core, and creates an executable /usr/local/bin/plantuml that passes its arguments to the jar
+- [x] #6 ralph-init SKILL.md names drawio-headless, says existing docs projects add the block by hand, and no longer gives --shm-size=1g as an example of a project's own runArgs element
+- [x] #7 CLAUDE.conventions.docs.md gives the drawio-headless PNG export command
+- [x] #8 uv run ruff check ., uv run pytest and bats tests/unit tests/integration tests/e2e pass
+- [x] #9 Dockerfile.install.docs installs PlantUML 1.2026.10 from the release jar, checks its SHA-256, installs default-jre-headless, graphviz and fonts-dejavu-core, and creates an executable /usr/local/bin/plantuml that passes its arguments to the jar
 - [ ] #10 Host check: in the same image, plantuml -charset UTF-8 -failfast2 -tpng sample.puml with a Cyrillic label writes a non-empty PNG in which the label is readable (result recorded in the notes)
-- [ ] #11 ralph-init SKILL.md names PlantUML in the docs image, and CLAUDE.conventions.docs.md gives the plantuml PNG command
+- [x] #11 ralph-init SKILL.md names PlantUML in the docs image, and CLAUDE.conventions.docs.md gives the plantuml PNG command
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -106,4 +106,8 @@ The Ralph devcontainer cannot run docker, so the owner's host session runs the t
 Plan: append the drawio and PlantUML blocks from this task to Dockerfile.install.docs; add --shm-size=1g to runArgs in the template and live devcontainer.json; update SKILL.md, CLAUDE.conventions.docs.md and README; move test_managed_file_drift.py to another project-own element and add a merge-once test; test the RUN steps with stub tools, since docker is unavailable here.
 
 Commit: `efe2045` - task-357: install drawio and PlantUML in the docs devcontainer and raise /dev/shm
+
+Verification on the branch: ruff clean; pytest 1844 passed, 4 skipped; bats 288/288. All three pinned downloads were fetched from the release URLs and their SHA-256 match the pins. The PlantUML jar is Java 11 bytecode (bookworm's default JRE is 17) and contains the -failfast2 option.
+HOST FOLLOW-UP (AC #5, AC #10, left unchecked: no docker in the Ralph devcontainer): after the merge, build the image from Dockerfile.base and the docs fragments, run it with --shm-size=1g, and record the results of 'drawio-headless -x -f png -o out.png sample.drawio' and 'plantuml -charset UTF-8 -failfast2 -tpng sample.puml' with a Cyrillic label.
+The next Ralph run in this repo needs rebuild=true, because .devcontainer/devcontainer.json changed.
 <!-- SECTION:NOTES:END -->
