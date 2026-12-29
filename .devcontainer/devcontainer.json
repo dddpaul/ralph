@@ -42,7 +42,11 @@
   // merge-runargs.sh drops project elements the template already has, so a
   // template "-e" would strip a project's own "-e" and leave its value as a
   // stray docker run argument.
-  "runArgs": ["--cap-add=NET_ADMIN", "--cap-add=NET_RAW", "--add-host=host.docker.internal:host-gateway", "--env=CLAUDE_CODE_OAUTH_TOKEN", "--env=MCP_GATEWAY_TOKEN"],
+  //
+  // --shm-size=1g raises Docker's default 64 MB /dev/shm, on which Electron
+  // fails: a headless drawio export ends with "Empty export data". It is only
+  // an upper limit, so a container that does not use it pays nothing.
+  "runArgs": ["--cap-add=NET_ADMIN", "--cap-add=NET_RAW", "--add-host=host.docker.internal:host-gateway", "--env=CLAUDE_CODE_OAUTH_TOKEN", "--env=MCP_GATEWAY_TOKEN", "--shm-size=1g"],
   // No user-env probe: by default every devcontainer exec runs a login shell
   // in the container and re-sends the environment it prints as docker exec
   // -e NAME=value flags. That environment holds both secrets above, so their

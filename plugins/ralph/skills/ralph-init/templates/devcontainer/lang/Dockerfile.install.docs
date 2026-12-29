@@ -12,3 +12,39 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 RUN npm install -g pptxgenjs
+
+# ---- draw.io (headless PNG export of .drawio files) ----
+# Electron needs the listed runtime libraries, and xvfb-run needs xauth.
+# devcontainer.json sets --shm-size=1g: on Docker's default 64 MB /dev/shm the
+# export fails with "Empty export data".
+RUN set -eu; \
+    ARCH="$(dpkg --print-architecture)"; \
+    case "$ARCH" in \
+      amd64) SHA=906389db3214e431909eff8b882f06cbd28df363fecc77def066b6ce0f4ca8de ;; \
+      arm64) SHA=c0643be40f757f560ad0445c8be56629edbf3103d1d281a9d6505a55cb77eb64 ;; \
+      *) echo "drawio: unsupported architecture $ARCH" >&2; exit 1 ;; \
+    esac; \
+    wget -q -O /tmp/drawio.deb "https://github.com/jgraph/drawio-desktop/releases/download/v33.0.9/drawio-${ARCH}-33.0.9.deb"; \
+    echo "$SHA  /tmp/drawio.deb" | sha256sum -c -; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends /tmp/drawio.deb xvfb xauth \
+      libgbm1 libnss3 libasound2 libxss1 libxtst6 libgtk-3-0 libnotify4; \
+    rm /tmp/drawio.deb; \
+    rm -rf /var/lib/apt/lists/*
+
+# Electron needs --no-sandbox without extra privileges; xvfb-run gives it a display.
+RUN printf '#!/bin/sh\nexec xvfb-run -a drawio --no-sandbox "$@"\n' > /usr/local/bin/drawio-headless \
+    && chmod +x /usr/local/bin/drawio-headless
+
+# ---- PlantUML ----
+# graphviz lays out non-sequence diagrams; fonts-dejavu-core has the Cyrillic
+# glyphs, without which such labels render as empty boxes.
+RUN set -eu; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends default-jre-headless graphviz fonts-dejavu-core; \
+    rm -rf /var/lib/apt/lists/*; \
+    mkdir -p /opt/plantuml; \
+    wget -q -O /opt/plantuml/plantuml.jar "https://github.com/plantuml/plantuml/releases/download/v1.2026.10/plantuml-1.2026.10.jar"; \
+    echo "e9bc9e6b2eb715e8c0c929f3dcb5fc1923be13f37599b09c293c66d354e88686  /opt/plantuml/plantuml.jar" | sha256sum -c -; \
+    printf '#!/bin/sh\nexec java -Djava.awt.headless=true -jar /opt/plantuml/plantuml.jar "$@"\n' > /usr/local/bin/plantuml; \
+    chmod +x /usr/local/bin/plantuml

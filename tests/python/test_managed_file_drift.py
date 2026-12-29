@@ -226,6 +226,7 @@ def test_upgrade_runs_the_same_script() -> None:
 MERGE = SKILL_DIR / "scripts/merge-runargs.sh"
 PPTX_RULES = ["Bash(python scripts/office/soffice.py:*)", "Bash(pdftoppm:*)"]
 SHM = '"--shm-size=1g"'
+OWN = '"--env=JIRA_TOKEN"'
 
 
 def jq(filter_: str, file: Path, *args: str) -> None:
@@ -322,17 +323,30 @@ def test_u4_keeps_project_runargs_and_check_calls_it_current(project: Path) -> N
     file = project / ".devcontainer/devcontainer.json"
     template_line = runargs_line(file)
     file.write_text(file.read_text().replace('"remoteUser": "node"', '"remoteUser": "root"'))
-    add_runarg(file, SHM)
+    add_runarg(file, OWN)
     assert run("check", str(project)).stdout == ".devcontainer/devcontainer.json: outdated\n"
     u4_devcontainer(project)
-    assert SHM in runargs_line(file)
-    assert runargs_line(file) == template_line.replace("],", f", {SHM}],")
+    assert OWN in runargs_line(file)
+    assert runargs_line(file) == template_line.replace("],", f", {OWN}],")
     assert '"remoteUser": "node"' in file.read_text()
     result = run("check", str(project))
     assert (result.returncode, result.stdout) == (0, "")
     before = file.read_bytes()
     u4_devcontainer(project)
     assert file.read_bytes() == before
+
+
+def test_u4_keeps_a_flag_the_template_now_ships_once(project: Path) -> None:
+    # TASK-357: a project added --shm-size=1g itself before the template shipped it.
+    file = project / ".devcontainer/devcontainer.json"
+    template_line = runargs_line(file)
+    assert template_line.count(SHM) == 1
+    old = template_line.replace(f", {SHM}", "").replace("[", f"[{SHM}, ", 1).replace("],", f", {OWN}],")
+    file.write_text(file.read_text().replace(template_line, old))
+    assert run("check", str(project)).stdout == ".devcontainer/devcontainer.json: outdated\n"
+    u4_devcontainer(project)
+    assert runargs_line(file) == template_line.replace("],", f", {OWN}],")
+    assert run("check", str(project)).returncode == 0
 
 
 def test_u4_on_a_current_template_copy_is_a_no_op(project: Path) -> None:
@@ -352,7 +366,7 @@ def test_u4_on_a_current_template_copy_is_a_no_op(project: Path) -> None:
 )
 def test_runargs_containment_still_catches_drift(project: Path, mutate: Callable[[str], str]) -> None:
     file = project / ".devcontainer/devcontainer.json"
-    add_runarg(file, SHM)
+    add_runarg(file, OWN)
     assert run("check", str(project)).returncode == 0
     text = file.read_text()
     assert mutate(text) != text
