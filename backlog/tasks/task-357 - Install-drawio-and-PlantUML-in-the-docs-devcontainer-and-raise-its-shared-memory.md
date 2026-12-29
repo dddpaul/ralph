@@ -3,10 +3,10 @@ id: TASK-357
 title: >-
   Install drawio and PlantUML in the docs devcontainer and raise its shared
   memory
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29T13:12:12Z'
-updated_date: '2026-12-29T13:14:03Z'
+updated_date: '2026-12-29T13:35:41Z'
 labels: []
 dependencies: []
 priority: medium
@@ -99,3 +99,11 @@ The Ralph devcontainer cannot run docker, so the owner's host session runs the t
 - [ ] #10 Host check: in the same image, plantuml -charset UTF-8 -failfast2 -tpng sample.puml with a Cyrillic label writes a non-empty PNG in which the label is readable (result recorded in the notes)
 - [ ] #11 ralph-init SKILL.md names PlantUML in the docs image, and CLAUDE.conventions.docs.md gives the plantuml PNG command
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Plan: append the drawio and PlantUML blocks from this task to Dockerfile.install.docs; add --shm-size=1g to runArgs in the template and live devcontainer.json; update SKILL.md, CLAUDE.conventions.docs.md and README; move test_managed_file_drift.py to another project-own element and add a merge-once test; test the RUN steps with stub tools, since docker is unavailable here.
+
+Commit: `efe2045` - task-357: install drawio and PlantUML in the docs devcontainer and raise /dev/shm
+<!-- SECTION:NOTES:END -->
