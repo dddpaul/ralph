@@ -1013,7 +1013,7 @@ In the same case — and only then, since a project without `.devcontainer/` nev
 3. **Warn before asking.** Untracking keeps the files on disk now, but git can still overwrite or delete them later:
    - **This clone, this upgrade.** `master` tracks the files until the upgrade branch is merged. Checking out `master` overwrites the local files with its version, and the merge then deletes them.
    - **Other task branches.** A branch that still tracks the files does the same after the merge: checking it out overwrites the local files with its version, and going back to `master` deletes them. Recommend doing this step with no other task branch open.
-   - **Every other clone.** Pulling the commit that untracks the files deletes them there. When one of them has local changes, the pull stops instead: back the folder up, discard those changes with `git checkout -- .obsidian`, then pull.
+   - **Every other clone.** Pulling the commit that untracks the files deletes them there. When one of them has local changes, the pull stops instead: back the folder up, discard those changes with `git checkout HEAD -- .obsidian`, then pull.
 
    Say to copy `.obsidian/` somewhere outside the repository first, here and in every other clone before it pulls, and to copy it back after the merge or pull.
 4. Ask:

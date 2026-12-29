@@ -1,9 +1,10 @@
 ---
 id: TASK-360
 title: Discard staged Obsidian changes too in the upgrade advice
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29T16:05:40Z'
+updated_date: '2026-12-29T16:05:45Z'
 labels: []
 dependencies: []
 priority: low
@@ -21,3 +22,9 @@ The upgrade step "Obsidian folder on upgrade" in ralph-init tells the user of an
 - [ ] #2 A test runs the documented command on staged and unstaged changes in a clone and shows that the pull that untracks the folder then succeeds
 - [ ] #3 uv run ruff check ., uv run pytest and bats tests/unit tests/integration tests/e2e pass
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Plan: change the command in SKILL.md; add a test that extracts it from the text and runs it in a clone before the pull.
+<!-- SECTION:NOTES:END -->
