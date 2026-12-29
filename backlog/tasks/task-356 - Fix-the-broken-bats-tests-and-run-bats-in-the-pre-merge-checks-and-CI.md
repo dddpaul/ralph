@@ -1,0 +1,47 @@
+---
+id: TASK-356
+title: Fix the broken bats tests and run bats in the pre-merge checks and CI
+status: To Do
+assignee: []
+created_date: '2026-12-29T10:35:49Z'
+labels: []
+dependencies: []
+priority: high
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+## Why
+
+Nothing currently catches a broken bats test. The Task Lifecycle's checks run only `uv run pytest`, and the GitHub `tests` workflow (`.github/workflows/test.yml`), which does run bats, has failed on every run it has on record (98 of 98 as of 2026-12-29). So TASK-350 broke 17 integration tests (the picker started to read `backlog --json` while the mock printed plain text) and nobody noticed until TASK-355.
+
+## Known defects
+
+1. `tests/unit/template-parity.bats`, test "R11: every exact pair is byte-identical to its template", ends with `[ "$checked" -ge 13 ]`. The registry now has 16 `exact` rows, 4 of them `.git/hooks/*`, which a fresh checkout does not have, so only 12 are checked there. Reproduce with `git clone . <tmpdir>/r && bats <tmpdir>/r/tests/unit`. The comment above the check ("17 exact rows") is outdated too. Prefer deriving the minimum from the registry (exact rows minus `.git/hooks/*` rows) over a new hard-coded number, and keep the check meaningful: it must still fail when the loop compares nothing.
+2. The workflow stops at the unit step, so its integration and e2e steps never run. `ralph.sh` ends with `exec uv run "$ORCHESTRATOR"`, and the workflow has no step that installs uv, so those steps need one. The workflow also runs neither ruff nor pytest.
+3. The workflow installs `backlog.md` with no version. Ralph supports 1.57.4 only until TASK-351 lands; the devcontainer already pins that version (TASK-349).
+4. `tests/e2e/backlog_workflow.bats`: `mock_backlog_list` prints plain text, so "E2E: Verify tasks marked as Done after run" fails. Answer `task list -s <status> --json` and `task <n> --json` in the CLI's JSON shape, read from the task files in the test repo (the mocked opencode edits those files). `mock_backlog_multi` in `tests/helpers/common.bash` shows the shape. "E2E: Full workflow with mock opencode" passes today without checking that any task was completed.
+
+## Scope
+
+- `.github/workflows/test.yml`, the two bats files above, the `**Test:**` line in the Project-Specific section of CLAUDE.md, and the Testing section of README.md.
+- Out of scope: the generic part of CLAUDE.md, the ralph-init templates, `deploy.yml`, and support for backlog.md 2.0.0.
+
+## After the merge
+
+The real workflow run can only be seen after a push, which the owner does. Record in the notes that the first run after the push has to be checked.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 In a fresh git clone of the task branch, bats tests/unit reports no 'not ok' line
+- [ ] #2 The parity test still fails when no exact pair is compared (checked once by emptying the registry temporarily, result recorded in the notes)
+- [ ] #3 bats tests/unit tests/integration tests/e2e reports no 'not ok' line
+- [ ] #4 The test 'E2E: Full workflow with mock opencode' asserts that no task file is left in To Do
+- [ ] #5 .github/workflows/test.yml installs uv before the integration step and installs backlog.md@1.57.4
+- [ ] #6 .github/workflows/test.yml runs uv run ruff check . and uv run pytest
+- [ ] #7 A failing bats step in .github/workflows/test.yml does not stop the later test steps from running, and the job still fails
+- [ ] #8 The Test line in the Project-Specific section of CLAUDE.md names both uv run pytest and bats tests/unit tests/integration tests/e2e, and the README Testing section says both run before a merge
+- [ ] #9 uv run ruff check . and uv run pytest pass
+<!-- AC:END -->
