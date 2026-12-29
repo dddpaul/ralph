@@ -88,6 +88,7 @@ set -eu
 REMOTE=origin
 BRANCH=master
 MAX_TRIES=3
+MAX_LISTED_CHANGES=20
 
 die() { echo "shared-backlog: $*" >&2; exit 1; }
 # help_text — the header comment from "Usage:" to its last line.
@@ -447,8 +448,54 @@ require_master_clean() {
   local b
   b=$(git symbolic-ref --short -q HEAD || true)
   [ "$b" = "$BRANCH" ] || die "must be on $BRANCH (on '${b:-detached HEAD}')"
-  [ -z "$(git status --porcelain --untracked-files=no)" ] ||
-    die "working tree has uncommitted changes; commit or stash them first"
+  require_no_changes "commit or stash them first"
+}
+
+# require_no_changes ADVICE — refuse while a tracked file has uncommitted
+# changes, staged or not, and list the changed files. It changes nothing.
+require_no_changes() {
+  [ -n "$(git status --porcelain --untracked-files=no)" ] || return 0
+  say "working tree has uncommitted changes; $1:"
+  list_changes >&2
+  exit 1
+}
+
+# list_changes — the changed tracked files, one per line, at most
+# MAX_LISTED_CHANGES of them, then how many more there are. With -z git prints
+# names as they are, not octal-quoted; a control character shows as "?".
+list_changes() {
+  local entry from name note n=0
+  git status --porcelain -z --untracked-files=no | {
+    while IFS= read -r -d '' entry; do
+      name=${entry#???}
+      from=''
+      # A rename or copy entry is followed by the old name.
+      case "${entry:0:2}" in *[RC]*) IFS= read -r -d '' from || true ;; esac
+      n=$((n + 1))
+      [ "$n" -le "$MAX_LISTED_CHANGES" ] || continue
+      note=''
+      case "${entry:0:2}" in
+        *[!M\ ]*) ;;
+        *) if whitespace_only "$name"; then note=' (whitespace only)'; fi ;;
+      esac
+      [ -z "$from" ] || name="$from -> $name"
+      printf '  %s%s\n' "${name//[[:cntrl:]]/?}" "$note"
+    done
+    [ "$n" -le "$MAX_LISTED_CHANGES" ] || echo "  ... and $((n - MAX_LISTED_CHANGES)) more"
+  }
+}
+
+# whitespace_only PATH — 0 when PATH differs from HEAD in whitespace alone. The
+# index is compared too, so a staged text change is not hidden by the working
+# tree. A mode change and a binary file print a line that is not a hunk.
+whitespace_only() {
+  local side rc=0
+  git --literal-pathspecs diff --quiet HEAD -- "$1" 2>/dev/null || rc=$?
+  [ "$rc" -eq 1 ] || return 1
+  for side in '' --cached; do
+    if git --literal-pathspecs diff -w --no-color --no-ext-diff --no-textconv $side HEAD -- "$1" 2>/dev/null |
+      LC_ALL=C grep -aE '^(@@|Binary files |old mode )' >/dev/null; then return 1; fi
+  done
 }
 
 # require_no_untracked_tasks — refuse while the working tree holds an untracked
@@ -633,8 +680,7 @@ cmd_renumber() {
     esac
   done
   git rev-parse -q --verify "$base^{tree}" >/dev/null || die "unknown base: $base"
-  [ -z "$(git status --porcelain --untracked-files=no)" ] ||
-    die "working tree has uncommitted changes; commit them first"
+  require_no_changes "commit them first"
   plan=$(renumber_plan "$base") || exit 1
   [ -n "$plan" ] || { say "no duplicate task IDs"; return 0; }
   while IFS=$'\t' read -r id p new keep; do
