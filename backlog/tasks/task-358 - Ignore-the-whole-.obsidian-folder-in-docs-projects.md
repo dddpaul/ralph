@@ -1,11 +1,11 @@
 ---
 id: TASK-358
 title: Ignore the whole .obsidian folder in docs projects
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-29T14:55:49Z'
-updated_date: '2026-12-29T15:10:42Z'
+updated_date: '2026-12-29T15:33:04Z'
 labels: []
 dependencies: []
 priority: medium
@@ -63,4 +63,10 @@ An ignored folder is absent in a fresh clone. Two things read it as the sign of 
 Plan: add scripts/docs-project.sh (detect/check/apply) used by Init Step 3.9 and Upgrade U2/U4; replace the per-machine step with an 'Obsidian folder on upgrade' step (append, warn, ask, untrack); rewrite tests/python/test_obsidian_gitignore_entries.py; README.
 
 Commit: `9aef36a` - task-358: ignore the whole .obsidian folder and mark docs projects with docs_rules=on
+
+Commit: `bfb6ad5` - task-358: report a reviewer conf that git still ignores and explain a stopped pull
+
+Review: APPROVED bfb6ad5bc176cd908a6238f63273cea426157a49
+
+Done: scripts/docs-project.sh (detect/check/apply) is shared by Init Step 3.9 and Upgrade U2/U4; the U4 step warns, asks (default no) and untracks. The upgrade branch's own merge also deletes the local files, so the warning covers it. ruff clean, pytest 1864 passed / 4 skipped, bats 288 ok. Follow-up: SKILL.md advice 'git checkout -- .obsidian' does not discard staged changes; 'git checkout HEAD -- .obsidian' probably would (untested).
 <!-- SECTION:NOTES:END -->
