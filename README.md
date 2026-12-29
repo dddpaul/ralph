@@ -590,6 +590,8 @@ Ralph has two test suites, split by language:
 - **Bash tests ([bats-core](https://github.com/bats-core/bats-core))** cover the bash surface — the `ralph.sh` shim, git hooks (pre-commit, commit-msg), PreToolUse guard hooks, argument/dependency checks, and the end-to-end backlog workflow. Run via `npm test`, which invokes `bats tests/unit tests/integration tests/e2e`.
 - **Python tests ([pytest](https://docs.pytest.org/))** cover the orchestrator (`plugins/ralph/skills/ralph-run/scripts/ralph/*.py`) — argument parsing, the iteration loop, heartbeat, status file, preflight, usage checks, tool wrappers (claude/opencode), summary, and signal handling. Run via `uv run pytest`.
 
+Both suites must pass before a task branch is merged. The GitHub `tests` workflow (`.github/workflows/test.yml`) runs both, plus `uv run ruff check .`, on every pull request and every push to the main branch.
+
 ### Bash tests (bats)
 
 Install bats-core:

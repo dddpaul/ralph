@@ -218,8 +218,12 @@ EOF
     echo "$failures"
     return 1
   }
-  # Anti-vacuity: 17 exact rows, 4 of which (.git/hooks/*) may be absent in CI.
-  [ "$checked" -ge 13 ]
+  # Anti-vacuity: every exact row must have been compared, except the
+  # .git/hooks/* ones, which may be absent in a fresh checkout. An empty
+  # registry would make that minimum 0, so it must also be positive.
+  expected="$(registry | grep '^exact|' | grep -vc '^exact|\.git/hooks/' || true)"
+  [ "$expected" -gt 0 ]
+  [ "$checked" -ge "$expected" ]
 }
 
 # --------------------------------------------------------------------------

@@ -1,9 +1,10 @@
 ---
 id: TASK-356
 title: Fix the broken bats tests and run bats in the pre-merge checks and CI
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-29T10:35:49Z'
+updated_date: '2026-12-29T11:05:40Z'
 labels: []
 dependencies: []
 priority: high
@@ -45,3 +46,9 @@ The real workflow run can only be seen after a push, which the owner does. Recor
 - [ ] #8 The Test line in the Project-Specific section of CLAUDE.md names both uv run pytest and bats tests/unit tests/integration tests/e2e, and the README Testing section says both run before a merge
 - [ ] #9 uv run ruff check . and uv run pytest pass
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Plan: derive the parity minimum from the registry; make the e2e backlog mock answer --json from the test repo's task files and assert no To Do is left; workflow: pin backlog.md 1.57.4, install uv, run ruff + bats + pytest with !cancelled() on each check; document both suites in CLAUDE.md Test line and README Testing.
+<!-- SECTION:NOTES:END -->
