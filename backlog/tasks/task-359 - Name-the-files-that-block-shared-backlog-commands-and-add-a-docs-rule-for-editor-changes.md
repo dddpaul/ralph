@@ -3,10 +3,10 @@ id: TASK-359
 title: >-
   Name the files that block shared-backlog commands and add a docs rule for
   editor changes
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-29T14:55:49Z'
-updated_date: '2026-12-29T15:43:34Z'
+updated_date: '2026-12-29T15:52:53Z'
 labels: []
 dependencies: []
 priority: medium
@@ -57,4 +57,10 @@ Plan: (1) shared-backlog.sh: a die_dirty helper prints the existing message, the
 Implemented: require_no_changes in shared-backlog.sh lists the changed tracked files (cap 20) and marks whitespace-only ones; the index is compared with HEAD as well, so a staged text change is never marked even when the working tree hides it. Results: ruff clean, pytest 1878 passed / 4 skipped, bats 288 ok. Not run under a real bash 3.2 (the container has bash 5.2); the code uses only 3.2 constructs.
 
 Commit: `d9f3775` - task-359: list the files that block shared-backlog commands and add a docs rule for editor changes
+
+Review: APPROVED b8e558cc4197603a2c29bcaae01ebdb2348339e9
+
+Reviewer built bash 3.2.57 (Linux, GNU tools): the script parses and the 14 new tests pass with it. Minor finding left as is: the manual test in the docs section (git diff -w shows no hunk) also fits mode-only and binary changes; the rule asks the user in every case.
+
+Commit: `85c37dd` - task-359: bump plugin version to 0.30.1 (patch)
 <!-- SECTION:NOTES:END -->
