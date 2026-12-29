@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-12-29T13:12:12Z'
-updated_date: '2026-12-29T14:32:29Z'
+updated_date: '2026-12-29T14:40:47Z'
 labels: []
 dependencies: []
 priority: medium
@@ -91,12 +91,12 @@ The Ralph devcontainer cannot run docker, so the owner's host session runs the t
 - [x] #2 Dockerfile.install.docs creates an executable /usr/local/bin/drawio-headless that runs drawio through xvfb-run with --no-sandbox
 - [x] #3 The template devcontainer.json and this repo's .devcontainer/devcontainer.json both have --shm-size=1g in a one-line runArgs array and are identical
 - [x] #4 A test merges a project file that already has --shm-size=1g with the new template and finds the flag exactly once
-- [ ] #5 Host check: in an image assembled from Dockerfile.base and the docs fragments, run with --shm-size=1g, drawio-headless -x -f png -o out.png sample.drawio writes a non-empty PNG (result recorded in the notes)
+- [x] #5 Host check: in an image assembled from Dockerfile.base and the docs fragments, run with --shm-size=1g, drawio-headless -x -f png -o out.png sample.drawio writes a non-empty PNG (result recorded in the notes)
 - [x] #6 ralph-init SKILL.md names drawio-headless, says existing docs projects add the block by hand, and no longer gives --shm-size=1g as an example of a project's own runArgs element
 - [x] #7 CLAUDE.conventions.docs.md gives the drawio-headless PNG export command
 - [x] #8 uv run ruff check ., uv run pytest and bats tests/unit tests/integration tests/e2e pass
 - [x] #9 Dockerfile.install.docs installs PlantUML 1.2026.10 from the release jar, checks its SHA-256, installs default-jre-headless, graphviz and fonts-dejavu-core, and creates an executable /usr/local/bin/plantuml that passes its arguments to the jar
-- [ ] #10 Host check: in the same image, plantuml -charset UTF-8 -failfast2 -tpng sample.puml with a Cyrillic label writes a non-empty PNG in which the label is readable (result recorded in the notes)
+- [x] #10 Host check: in the same image, plantuml -charset UTF-8 -failfast2 -tpng sample.puml with a Cyrillic label writes a non-empty PNG in which the label is readable (result recorded in the notes)
 - [x] #11 ralph-init SKILL.md names PlantUML in the docs image, and CLAUDE.conventions.docs.md gives the plantuml PNG command
 <!-- AC:END -->
 
@@ -131,4 +131,6 @@ docker build -t ralph-docs-357 --build-arg TZ=UTC --build-arg CLAUDE_CODE_VERSIO
 docker run --name ralph-docs-357 --shm-size=1g -v "$W:/in:ro" ralph-docs-357 sh -c 'df -h /dev/shm; mkdir /tmp/o && cp /in/sample.* /tmp/o && cd /tmp/o && drawio-headless -x -f png -o out.png sample.drawio; echo "drawio rc=$?"; plantuml -charset UTF-8 -failfast2 -tpng sample.puml; echo "plantuml rc=$?"; ls -l'
 docker cp ralph-docs-357:/tmp/o "$W/result"; docker rm ralph-docs-357; echo "$W/result"
 ```
+
+Host check (2026-12-29, macOS arm64 host, docker in colima; AC #5 and #10): image assembled from Dockerfile.base and the docs fragments with the template's pinned build args; docker build rc 0. An earlier attempt stopped at 'uv python install' in Dockerfile.base on a download timeout, a network failure outside this diff. The image was built from aaf661e; 69277af changes only comments in the fragment. Run as node with --shm-size=1g (/dev/shm 1.0G): 'drawio-headless -x -f png -o out.png sample.drawio' rc 0, 5880-byte 424x64 PNG; PlantUML version 1.2026.10; 'plantuml -charset UTF-8 -failfast2 -tpng sample.puml comp.puml' rc 0, 3183-byte sequence diagram and 1885-byte component diagram (graphviz). All three PNGs viewed: Cyrillic labels and edge labels are readable. drawio prints harmless dbus errors on stderr. The same small samples also export with a 64 MB /dev/shm, so the flag's effect on large diagrams was not measured here. amd64 was not built.
 <!-- SECTION:NOTES:END -->
