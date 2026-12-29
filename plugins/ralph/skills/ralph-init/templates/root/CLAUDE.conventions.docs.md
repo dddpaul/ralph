@@ -45,7 +45,7 @@ The documents in this project live in an Obsidian vault. Links between them must
 
 ### Terminology discipline
 
-The documents in this project (and your own answers) are written in the project's working language — plainly and consistently. Headings are in English (naming-guard); everything else is prose in the working language. Apply this proactively, without waiting for review comments; proofread YOUR OWN wording before submitting.
+The documents in this project (and your own answers) are written in the project's working language — plainly and consistently. Headings are written in the working language too; only backlog artifact titles (their filenames are derived from them) and branch names must be ASCII (naming-guard). Apply this proactively, without waiting for review comments; proofread YOUR OWN wording before submitting.
 
 - **Do not transliterate foreign technical terms** into the working language's alphabet where a plain or established term exists. Take the replacement from the canon/domain — do not invent one.
 - **Do not invent terms, metaphors, or calques.** If the canon already named a thing, use that name.
