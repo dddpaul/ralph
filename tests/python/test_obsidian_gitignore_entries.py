@@ -148,9 +148,21 @@ def test_apply_makes_an_ignored_conf_trackable_once(vault: Path) -> None:
     assert "task-reviewer.conf" in git(vault, "status", "--porcelain", "-uall")
 
 
-def test_apply_warns_when_the_conf_stays_ignored(vault: Path) -> None:
-    (vault / ".gitignore").write_text(".claude/\n")
+@pytest.mark.parametrize(
+    "lines", [".claude/\n", "!.claude/task-reviewer.conf\n.claude/*\n"]
+)
+def test_a_conf_that_stays_ignored_is_reported_every_time(
+    vault: Path, lines: str
+) -> None:
+    ignore = vault / ".gitignore"
+    ignore.write_text(lines)
     assert "still ignored" in run("apply", vault).stderr
+    before = ignore.read_text()
+    assert "still ignored" in run("apply", vault).stderr
+    assert ignore.read_text() == before
+    pending = run("check", vault)
+    assert pending.returncode == 1
+    assert "task-reviewer.conf is ignored" in pending.stdout
 
 
 @pytest.mark.parametrize(

@@ -59,9 +59,7 @@ ignores_folder() {
 conf_ignored() {
   git -C "$project" check-ignore -q .claude/task-reviewer.conf 2>/dev/null
 }
-needs_keep_conf() {
-  conf_ignored && ! { [ -f "$IGNORE" ] && grep -Fxq -- "$KEEP_CONF" "$IGNORE"; }
-}
+has_keep_conf() { [ -f "$IGNORE" ] && grep -Fxq -- "$KEEP_CONF" "$IGNORE"; }
 # append <file> <line>...: end an unterminated last line first.
 append() {
   local target=$1
@@ -98,11 +96,14 @@ if ! has_docs_rules; then
     echo ".claude/task-reviewer.conf: no docs_rules line"
   fi
 fi
-if needs_keep_conf; then
+if conf_ignored; then
   pending=1
   if [ "$mode" = apply ]; then
-    append "$IGNORE" "$KEEP_CONF"
-    echo ".gitignore: $KEEP_CONF appended"
+    if ! has_keep_conf; then
+      append "$IGNORE" "$KEEP_CONF"
+      echo ".gitignore: $KEEP_CONF appended"
+    fi
+    # The line has no effect above .claude/* or under an ignored .claude/.
     if conf_ignored; then
       echo "docs-project: WARN: .claude/task-reviewer.conf is still ignored by git; a fresh clone will not have docs_rules" >&2
     fi
