@@ -59,7 +59,8 @@ print(d['completed_at'] is not None)
 
 @test "status file state=completed on max iterations with successful tasks" {
   mock_tool opencode "iteration done"
-  mock_backlog_multi "TASK-1 - Test task" "No tasks found" "TASK-1 - Test task"
+  mock_backlog "TASK-1 - Test task
+TASK-2 - Another task"
 
   cd "$PROJECT_ROOT"
   run timeout 10 bash ralph.sh --tool opencode 2
@@ -76,7 +77,8 @@ print(d['exit_code'])
 }
 
 @test "status file state=failed on max iterations with all failures" {
-  mock_backlog_multi "TASK-1 - Test task" "No tasks found" "TASK-1 - Test task"
+  mock_backlog "TASK-1 - Test task
+TASK-2 - Another task"
   mkdir -p "$TEST_DIR/bin"
   cat > "$TEST_DIR/bin/opencode" <<'MOCK'
 #!/bin/bash
@@ -125,7 +127,8 @@ print(len(d['errors']))
 
 @test "status file tracks iteration count" {
   mock_tool opencode "iteration done"
-  mock_backlog_multi "TASK-1 - Test task" "No tasks found" "TASK-1 - Test task"
+  mock_backlog "TASK-1 - Test task
+TASK-2 - Another task"
 
   cd "$PROJECT_ROOT"
   run timeout 10 bash ralph.sh --tool opencode 2
@@ -181,48 +184,17 @@ print(len(d['errors']))
 }
 
 @test "status file tracks tasks_done when tasks transition to Done" {
-  mkdir -p "$TEST_DIR/bin"
-  local call_count_file="$TEST_DIR/call_count"
-  echo "0" > "$call_count_file"
-  cat > "$TEST_DIR/bin/backlog" <<MOCK
-#!/bin/bash
-prev=""
-status=""
-for arg in "\$@"; do
-  if [[ "\$prev" == "-s" ]]; then
-    status="\$arg"
-  fi
-  prev="\$arg"
-done
-count=\$(cat "$call_count_file")
-case "\$status" in
-  "Done")
-    if [[ \$count -ge 2 ]]; then
-      echo "  TASK-1 - First task"
-    else
-      echo "No tasks found"
-    fi
-    ;;
-  "In Progress")
-    echo "  TASK-1 - First task"
-    ;;
-  *)
-    echo "  TASK-1 - First task"
-    ;;
-esac
-MOCK
-  chmod +x "$TEST_DIR/bin/backlog"
-  export PATH="$TEST_DIR/bin:$PATH"
-
-  mkdir -p "$TEST_DIR/bin"
+  mock_backlog "TASK-1 - First task
+TASK-2 - Second task"
+  # Iteration 1 leaves TASK-1 in To Do; iteration 2 finishes TASK-2 and signals.
   cat > "$TEST_DIR/bin/opencode" <<MOCK
 #!/bin/bash
-count=\$(cat "$call_count_file")
-count=\$((count + 1))
-echo "\$count" > "$call_count_file"
-if [[ \$count -ge 2 ]]; then
+if [[ -f "$TEST_DIR/called" ]]; then
+  echo "TASK-1 - First task" > "$TEST_DIR/backlog-mock/To Do"
+  echo "TASK-2 - Second task" > "$TEST_DIR/backlog-mock/Done"
   echo '<promise>COMPLETE</promise>'
 else
+  touch "$TEST_DIR/called"
   echo "iteration done"
 fi
 MOCK
@@ -233,7 +205,7 @@ MOCK
   [ "$status" -eq 0 ]
   local tasks_done
   tasks_done=$(python3 -c "import json,sys; print(','.join(json.load(open(sys.argv[1]))['tasks_done']))" "$STATUS_FILE")
-  [[ "$tasks_done" == *"TASK-1"* ]]
+  [[ "$tasks_done" == "TASK-2" ]]
 }
 
 @test "status file current_task reflects In Progress task after iteration" {

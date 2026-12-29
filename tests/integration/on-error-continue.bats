@@ -11,7 +11,9 @@ teardown() {
 }
 
 @test "on-error continue: TASKS_COMPLETED excludes failed iterations" {
-  mock_backlog "TASK-1 - Test task"
+  mock_backlog "TASK-1 - Test task
+TASK-2 - Another task
+TASK-3 - Third task"
   mkdir -p "$TEST_DIR/bin"
   local call_count_file="$TEST_DIR/call_count"
   echo "0" > "$call_count_file"

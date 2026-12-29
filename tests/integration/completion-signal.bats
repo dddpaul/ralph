@@ -17,7 +17,6 @@ mock_opencode_with_completion() {
 #!/bin/bash
 echo "Some output from opencode"
 echo "<promise>COMPLETE</promise>"
-echo "More output"
 EOF
   chmod +x "$TEST_DIR/bin/opencode"
   export PATH="$TEST_DIR/bin:$PATH"
@@ -77,7 +76,7 @@ TASK-2 - Another task"
   [[ "$output" == *"max iterations reached"* ]]
 }
 
-@test "Detects completion signal with surrounding text" {
+@test "Detects completion signal preceded by other output" {
   mock_backlog "TASK-1 - Test task"
   mock_opencode_with_completion
   
@@ -86,4 +85,29 @@ TASK-2 - Another task"
   
   [ "$status" -eq 0 ]
   [[ "$output" == *"Ralph Run Summary"* ]]
+}
+
+@test "Ignores a completion signal quoted in a sentence" {
+  mock_backlog "TASK-1 - Test task"
+  mock_tool opencode "<promise>COMPLETE</promise> is not warranted: TASK-1 remains in To Do."
+
+  cd "$PROJECT_ROOT"
+  run timeout 10 bash ralph.sh --tool opencode 1
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"max iterations reached"* ]]
+}
+
+@test "Goes on after a completion signal while an eligible task remains" {
+  mock_backlog "TASK-1 - Test task
+TASK-2 - Another task"
+  mock_opencode_with_completion
+
+  cd "$PROJECT_ROOT"
+  run timeout 10 bash ralph.sh --tool opencode 5
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"signalled completion, but TASK-2 is still eligible"* ]]
+  [[ "$output" == *"Iterations used:    2 of 5"* ]]
+  [[ "$output" == *"Exit reason:        all tasks done"* ]]
 }

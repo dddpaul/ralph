@@ -341,6 +341,49 @@ def test_the_loop_claims_before_each_iteration_and_names_the_claim(
     assert not (a / ".git" / "shared-backlog-run.lock").exists()
 
 
+class _CompletingTool(_RecordingTool):
+    """Signals completion on every run and leaves its task in To Do."""
+
+    def run(self, prompt: str, timeout_sec: int, *, on_spawn: OnSpawn | None = None) -> ToolResult:
+        result = super().run(prompt, timeout_sec, on_spawn=on_spawn)
+        return replace(result, signals=replace(result.signals, complete=True))
+
+
+@needs_tools
+def test_the_look_after_a_completion_signal_claims_nothing(
+    shared: tuple[Path, Path, Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """TASK-355 AC #6 — the look names the next task and leaves it unclaimed, here and on origin.
+
+    One iteration is allowed, so any claim of TASK-2 could only come from the look.
+    """
+    origin, a, _ = shared
+    for name in ("RALPH_STATUS_FILE", "RALPH_HEARTBEAT_FILE", "RALPH_RUN_LOG"):
+        monkeypatch.setenv(name, str(tmp_path / name))
+    monkeypatch.setattr(loop_module, "build_tool", lambda *_a, **_k: _CompletingTool())
+    monkeypatch.setattr(loop_module, "ITER_SLEEP_SEC", 0)
+    scripts: list[str] = []
+    real_script = claims_module._script
+
+    def recording_script(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        scripts.append(" ".join(args[:2]))
+        return real_script(root, *args)
+
+    monkeypatch.setattr(claims_module, "_script", recording_script)
+
+    loop_module.run(replace(_args(max_iterations=1), push=False, tasks="1,2"), a)
+
+    assert "signalled completion, but TASK-2 is still eligible" in capsys.readouterr().err
+    assert [call for call in scripts if call.startswith("claim")] == ["claim 1"]
+    assert _assignees(origin, 1) == ["@tester"]
+    assert _assignees(origin, 2) == []
+    assert _git(a, "rev-parse", "master").strip() == _git(origin, "rev-parse", "master").strip()
+    assert _git(a, "status", "--porcelain").strip() == ""
+
+
 def test_force_claim_needs_tasks() -> None:
     """AC #5 — the flag parses, and only makes sense with --tasks."""
     assert parse(["--force-claim", "--tasks", "3"]).force_claim is True

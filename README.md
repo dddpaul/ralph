@@ -435,7 +435,10 @@ Ralph only works if there are feedback loops:
 
 ### Stop Condition
 
-When all tasks have status "Done" (no "To Do" tasks remaining), Ralph outputs `<promise>COMPLETE</promise>` and the loop exits.
+The loop exits when no eligible "To Do" task is left. The agent can signal this itself by ending its output with `<promise>COMPLETE</promise>`:
+
+- The sentinel counts only when it stands alone on the last non-empty line. Quoted inside a sentence or followed by other text, it is ignored.
+- Before ending the run, Ralph looks for a next task with the same rules it uses to pick one (`--tasks`, holder, skipped tasks, dependencies). If there is one, Ralph prints a warning that names it and goes on to the next iteration. The look is read-only and claims nothing in a shared-backlog run.
 
 ### Heartbeat Liveness
 
