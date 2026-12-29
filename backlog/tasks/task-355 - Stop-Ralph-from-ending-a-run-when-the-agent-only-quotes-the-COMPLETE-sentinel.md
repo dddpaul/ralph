@@ -1,9 +1,10 @@
 ---
 id: TASK-355
 title: Stop Ralph from ending a run when the agent only quotes the COMPLETE sentinel
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-29T08:43:47Z'
+updated_date: '2026-12-29T09:21:32Z'
 labels: []
 dependencies: []
 priority: high
@@ -42,12 +43,30 @@ Keep the once-per-iteration `## Task Summary` warning meaningful: `_warn_task_su
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 parse_text gives complete=False for the quoted line in the description, and for a sentinel alone on a line that is followed by other text
-- [ ] #2 parse_text gives complete=True for a sentinel alone on the last non-empty line, also with trailing blank lines, surrounding spaces or CRLF line endings
-- [ ] #3 A loop test with --tasks naming two eligible tasks, where the first iteration ends with a well-formed sentinel, runs the second task and prints a warning that names it
-- [ ] #4 A loop test without --tasks shows the same behaviour while an eligible To Do task remains
-- [ ] #5 A run whose agent signals completion with no eligible task left still ends as "all tasks done" with exit 0
-- [ ] #6 A test shows that the look for a next task after the signal claims nothing in a shared-backlog run
-- [ ] #7 README and the signals.py and loop.py docstrings describe the new rule
-- [ ] #8 uv run ruff check . and uv run pytest pass, and tests/integration/completion-signal.bats, status-file-integration.bats and run-summary-integration.bats pass
+- [x] #1 parse_text gives complete=False for the quoted line in the description, and for a sentinel alone on a line that is followed by other text
+- [x] #2 parse_text gives complete=True for a sentinel alone on the last non-empty line, also with trailing blank lines, surrounding spaces or CRLF line endings
+- [x] #3 A loop test with --tasks naming two eligible tasks, where the first iteration ends with a well-formed sentinel, runs the second task and prints a warning that names it
+- [x] #4 A loop test without --tasks shows the same behaviour while an eligible To Do task remains
+- [x] #5 A run whose agent signals completion with no eligible task left still ends as "all tasks done" with exit 0
+- [x] #6 A test shows that the look for a next task after the signal claims nothing in a shared-backlog run
+- [x] #7 README and the signals.py and loop.py docstrings describe the new rule
+- [x] #8 uv run ruff check . and uv run pytest pass, and tests/integration/completion-signal.bats, status-file-integration.bats and run-summary-integration.bats pass
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Plan: strict last-line sentinel match in signals.py; read-only look through pick_next_task in loop.py before a completion signal ends the run; tests for parser, loop (both modes) and a real shared-backlog clone; README and docstrings.
+
+Notes: the bats suites named in AC 8 already failed on master (17 of 27): the backlog mock in tests/helpers/common.bash printed plain text while the picker reads --json since TASK-350. The mock now answers in JSON, and tests that need N iterations list N tasks, because a task left in To Do is skipped.
+Decision: the look applies pick_next_task as it is, so a --tasks entry held by another holder counts as left and the next claim refuses it, the same way a run without the signal ends.
+Follow-up: tests/e2e/backlog_workflow.bats has its own plain-text backlog mock, and 'E2E: Verify tasks marked as Done after run' fails on master and on this branch for the same reason.
+
+Commit: `8cf04fd` - task-355: end a run on the COMPLETE sentinel only when it ends the output and no eligible task is left
+
+Review: APPROVED 8cf04fd304adbaa9446d9c7f8ecfebfcaa6f4e9e
+
+Verified on the reviewed commit: ruff clean; pytest 1834 passed, 4 skipped (two parallel shards covering every test file); all 55 tests in tests/integration pass.
+
+Commit: `3d10eb5` - task-355: bump plugin version to 0.29.0 (minor)
+<!-- SECTION:NOTES:END -->

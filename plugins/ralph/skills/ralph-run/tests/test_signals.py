@@ -48,10 +48,42 @@ def test_summary_with_extra_prefix_does_not_match() -> None:
     assert signals.task_summary_count == 0
 
 
-def test_complete_sentinel_anywhere_in_output() -> None:
-    """The completion sentinel only needs substring presence (bash grep -q)."""
-    signals = parse_text("blah blah <promise>COMPLETE</promise> blah\n")
-    assert signals.complete is True
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<promise>COMPLETE</promise> is not warranted: TASK-97 to TASK-102 remain in To Do.\n",
+        "I will not reply <promise>COMPLETE</promise>\n",
+        "`<promise>COMPLETE</promise>`\n",
+        "<promise>COMPLETE</promise>\nTASK-98 remains in To Do.\n",
+        "<promise>COMPLETE</promise>\r\n\r\nTASK-98 remains in To Do.\r\n",
+        "",
+        "\n\n",
+    ],
+)
+def test_quoted_or_followed_sentinel_is_not_completion(text: str) -> None:
+    """TASK-355 AC #1 — a sentinel that is not alone on the last non-empty line is a quotation."""
+    assert parse_text(text).complete is False
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<promise>COMPLETE</promise>",
+        "done\n<promise>COMPLETE</promise>\n",
+        "done\n<promise>COMPLETE</promise>\n\n  \n\n",
+        "done\n \t<promise>COMPLETE</promise>  \n",
+        "done\r\n<promise>COMPLETE</promise>\r\n\r\n",
+    ],
+)
+def test_sentinel_alone_on_last_non_empty_line_is_completion(text: str) -> None:
+    """TASK-355 AC #2 — blank lines, spaces and CRLF around the sentinel do not matter."""
+    assert parse_text(text).complete is True
+
+
+def test_parse_file_accepts_crlf_sentinel(tmp_path: Path) -> None:
+    transcript = tmp_path / "out.txt"
+    transcript.write_bytes(b"done\r\n<promise>COMPLETE</promise>\r\n")
+    assert parse_file(transcript).complete is True
 
 
 def test_complete_sentinel_case_sensitive() -> None:

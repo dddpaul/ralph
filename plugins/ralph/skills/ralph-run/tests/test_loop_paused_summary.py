@@ -118,6 +118,8 @@ def test_completed_run_summary_still_says_all_tasks_done(
 ) -> None:
     """AC #4 — clean-completion path still emits the original 'all tasks done'
     summary line (no regression from the paused-branch split)."""
+    picks = iter(["TASK-1"])
+    monkeypatch.setattr(loop_module.tasks_module, "pick_next_task", lambda **_: next(picks, None))
     monkeypatch.setattr(loop_module, "check_and_pause", lambda *_a, **_kw: False)
     monkeypatch.setattr(loop_module, "build_tool", lambda *_a, **_kw: _CompletingTool())
 

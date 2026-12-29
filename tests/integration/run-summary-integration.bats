@@ -37,7 +37,8 @@ teardown() {
 
 @test "summary on max iterations reached with successful tasks exits 0" {
   mock_tool opencode "iteration done"
-  mock_backlog "TASK-1 - Test task"
+  mock_backlog "TASK-1 - Test task
+TASK-2 - Another task"
 
   cd "$PROJECT_ROOT"
   run timeout 10 bash ralph.sh --tool opencode 2
@@ -48,7 +49,8 @@ teardown() {
 }
 
 @test "summary on max iterations reached with no progress exits 1" {
-  mock_backlog "TASK-1 - Test task"
+  mock_backlog "TASK-1 - Test task
+TASK-2 - Another task"
   mkdir -p "$TEST_DIR/bin"
   cat > "$TEST_DIR/bin/opencode" <<'MOCK'
 #!/bin/bash
@@ -66,7 +68,8 @@ MOCK
 }
 
 @test "summary on max iterations with mixed outcomes exits 1" {
-  mock_backlog "TASK-1 - Test task"
+  mock_backlog "TASK-1 - Test task
+TASK-2 - Another task"
   mkdir -p "$TEST_DIR/bin"
   local call_count="$TEST_DIR/opencode_calls"
   echo "0" > "$call_count"
@@ -113,7 +116,8 @@ MOCK
 }
 
 @test "summary on error with on-error=continue tracks failures" {
-  mock_backlog "TASK-1 - Test task"
+  mock_backlog "TASK-1 - Test task
+TASK-2 - Another task"
   mkdir -p "$TEST_DIR/bin"
   cat > "$TEST_DIR/bin/opencode" <<'MOCK'
 #!/bin/bash

@@ -51,16 +51,13 @@ cleanup_test_dir() {
   fi
 }
 
-# Mock the backlog CLI
+# Mock the backlog CLI with To Do tasks only
+# Usage: mock_backlog "TASK-1 - First
+# TASK-2 - Second"
+# A task the mocked tool leaves in To Do is not picked again (TASK-324), so a
+# test that needs N iterations lists N tasks.
 mock_backlog() {
-  local response="$1"
-  mkdir -p "$TEST_DIR/bin"
-  cat > "$TEST_DIR/bin/backlog" <<EOF
-#!/bin/bash
-echo "$response"
-EOF
-  chmod +x "$TEST_DIR/bin/backlog"
-  export PATH="$TEST_DIR/bin:$PATH"
+  mock_backlog_multi "$1"
 }
 
 # Mock the devcontainer CLI
@@ -107,30 +104,35 @@ EOF
   export PATH="$TEST_DIR/bin:$PATH"
 }
 
-# Mock backlog with per-status responses
-# Usage: mock_backlog_multi "todo response" "done response" "in progress response"
+# Mock backlog with per-status "TASK-N - title" lines
+# Usage: mock_backlog_multi "todo tasks" "done tasks" "in progress tasks"
+# Answers `task list -s <status> --json` and `task <n> --json` in the CLI's JSON
+# shape; a task listed under several statuses is viewed with the first one, in
+# the order To Do, In Progress, Done. The lists live in $TEST_DIR/backlog-mock/,
+# where a mocked tool can rewrite them to move a task.
 mock_backlog_multi() {
-  local todo_resp="$1"
-  local done_resp="${2:-No tasks found}"
-  local inprog_resp="${3:-No tasks found}"
-  mkdir -p "$TEST_DIR/bin"
-  cat > "$TEST_DIR/bin/backlog" <<'OUTEREOF'
+  mkdir -p "$TEST_DIR/bin" "$TEST_DIR/backlog-mock"
+  printf '%s\n' "$1" > "$TEST_DIR/backlog-mock/To Do"
+  printf '%s\n' "${2:-No tasks found}" > "$TEST_DIR/backlog-mock/Done"
+  printf '%s\n' "${3:-No tasks found}" > "$TEST_DIR/backlog-mock/In Progress"
+  cat > "$TEST_DIR/bin/backlog" <<EOF
 #!/bin/bash
-prev=""
-status=""
-for arg in "$@"; do
-  if [[ "$prev" == "-s" ]]; then
-    status="$arg"
-  fi
-  prev="$arg"
-done
-OUTEREOF
-  cat >> "$TEST_DIR/bin/backlog" <<EOF
-case "\$status" in
-  "Done") echo "$done_resp" ;;
-  "In Progress") echo "$inprog_resp" ;;
-  *) echo "$todo_resp" ;;
-esac
+dir="$TEST_DIR/backlog-mock"
+EOF
+  cat >> "$TEST_DIR/bin/backlog" <<'EOF'
+tasks_json() {
+  sed -n 's/^ *\(TASK-[0-9][0-9]*\) .*/{"id":"\1","status":"'"$1"'","assignees":[],"dependencies":[]}/p' "$dir/$1"
+}
+if [[ "$1 $2 $3" == "task list -s" ]]; then
+  echo "{\"schemaVersion\":1,\"kind\":\"task-list\",\"tasks\":[$(tasks_json "$4" | paste -sd, -)]}"
+elif [[ "$1" == "task" ]]; then
+  for status in "To Do" "In Progress" "Done"; do
+    task="$(tasks_json "$status" | grep "\"TASK-$2\"")" || continue
+    echo "{\"schemaVersion\":1,\"kind\":\"task-view\",\"task\":$task}"
+    exit 0
+  done
+  exit 1
+fi
 EOF
   chmod +x "$TEST_DIR/bin/backlog"
   export PATH="$TEST_DIR/bin:$PATH"

@@ -8,8 +8,10 @@ block at ``ralph.sh:719-887``. AC #5 pins the within-iteration ordering:
 
 The loop terminates on one of the AC #7 closed-set reasons:
 ``"all tasks done"``, ``"max iterations reached"``, ``"error"``,
-``"interrupted"``. The summary is printed on every exit path — including
-the SIGINT/SIGTERM branch — via the ``finally`` block.
+``"interrupted"``. An agent's completion signal ends the run only when the
+picker finds no eligible task left; otherwise the loop warns and goes on. The
+summary is printed on every exit path — including the SIGINT/SIGTERM branch —
+via the ``finally`` block.
 """
 
 from __future__ import annotations
@@ -491,7 +493,7 @@ def _run_loop(
         ):
             return
 
-        if result.signals.complete:
+        if result.signals.complete and not _eligible_task_remains(i, whitelist, holder, state):
             state.exit_reason = "all tasks done"
             state.exit_code = 0
             return
@@ -501,6 +503,27 @@ def _run_loop(
 
     if state.tasks_completed == 0 or state.failed_iterations > 0:
         state.exit_code = 1
+
+
+def _eligible_task_remains(
+    iteration: int, whitelist: list[str] | None, holder: str | None, state: _RunState
+) -> bool:
+    """Check an iteration's completion signal against the backlog.
+
+    Applies the picker's rules to the local backlog and warns on stderr, naming
+    the task, when one is still eligible. Read-only: it claims nothing, so in
+    an enforcing clone the next iteration still syncs and claims for itself.
+    """
+    exclude = {entry.task for entry in state.skipped}
+    task_id = tasks_module.pick_next_task(whitelist=whitelist, holder=holder, exclude=exclude)
+    if task_id is None:
+        return False
+    print(
+        f"WARNING: Iteration {iteration} signalled completion, but {task_id} is still eligible. "
+        "Ignoring the signal.",
+        file=sys.stderr,
+    )
+    return True
 
 
 def _claim_next_task(
@@ -677,9 +700,9 @@ def _append_error_log(
 def _warn_task_summary_count(iteration: int, signals: IterationSignals) -> None:
     """Emit the one-task-per-iteration warning to stderr (bash parity).
 
-    Mirrors ``ralph.sh:838-843``: when the iteration transcript does NOT carry
-    ``<promise>COMPLETE</promise>`` and the ``## Task Summary`` block count is
-    not exactly 1, warn. Fires on timeout and ``--on-error=continue`` exits
+    Mirrors ``ralph.sh:838-843``: when the iteration transcript does NOT end
+    with the ``<promise>COMPLETE</promise>`` line and the ``## Task Summary``
+    block count is not exactly 1, warn. Fires on timeout and ``--on-error=continue`` exits
     too — the transcript is parsed from whatever the tool emitted before it
     died, so a timed-out iteration with 0 blocks still warns.
     """

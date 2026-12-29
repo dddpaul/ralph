@@ -138,6 +138,8 @@ def test_retry_success_zero_failed_iterations_zero_errors(
 ) -> None:
     """Bash ``run-summary-integration.bats``: a retry that later succeeds must
     not count as a failed iteration nor leave a status error."""
+    picks = iter(["TASK-1"])
+    monkeypatch.setattr(loop_module.tasks_module, "pick_next_task", lambda **_: next(picks, None))
     tool = _install_tool(
         monkeypatch,
         [_result(1), _result(0, complete=True)],  # fail once, then succeed
