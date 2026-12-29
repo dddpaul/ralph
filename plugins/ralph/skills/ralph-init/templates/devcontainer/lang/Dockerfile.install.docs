@@ -16,7 +16,7 @@ RUN npm install -g pptxgenjs
 # ---- draw.io (headless PNG export of .drawio files) ----
 # Electron needs the listed runtime libraries, and xvfb-run needs xauth.
 # devcontainer.json sets --shm-size=1g: on Docker's default 64 MB /dev/shm the
-# export fails with "Empty export data".
+# export can fail with "Empty export data".
 RUN set -eu; \
     ARCH="$(dpkg --print-architecture)"; \
     case "$ARCH" in \
