@@ -1,10 +1,10 @@
 ---
 id: TASK-355
 title: Stop Ralph from ending a run when the agent only quotes the COMPLETE sentinel
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-29T08:43:47Z'
-updated_date: '2026-12-29T09:12:00Z'
+updated_date: '2026-12-29T09:21:32Z'
 labels: []
 dependencies: []
 priority: high
@@ -50,7 +50,7 @@ Keep the once-per-iteration `## Task Summary` warning meaningful: `_warn_task_su
 - [x] #5 A run whose agent signals completion with no eligible task left still ends as "all tasks done" with exit 0
 - [x] #6 A test shows that the look for a next task after the signal claims nothing in a shared-backlog run
 - [x] #7 README and the signals.py and loop.py docstrings describe the new rule
-- [ ] #8 uv run ruff check . and uv run pytest pass, and tests/integration/completion-signal.bats, status-file-integration.bats and run-summary-integration.bats pass
+- [x] #8 uv run ruff check . and uv run pytest pass, and tests/integration/completion-signal.bats, status-file-integration.bats and run-summary-integration.bats pass
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -61,4 +61,12 @@ Plan: strict last-line sentinel match in signals.py; read-only look through pick
 Notes: the bats suites named in AC 8 already failed on master (17 of 27): the backlog mock in tests/helpers/common.bash printed plain text while the picker reads --json since TASK-350. The mock now answers in JSON, and tests that need N iterations list N tasks, because a task left in To Do is skipped.
 Decision: the look applies pick_next_task as it is, so a --tasks entry held by another holder counts as left and the next claim refuses it, the same way a run without the signal ends.
 Follow-up: tests/e2e/backlog_workflow.bats has its own plain-text backlog mock, and 'E2E: Verify tasks marked as Done after run' fails on master and on this branch for the same reason.
+
+Commit: `8cf04fd` - task-355: end a run on the COMPLETE sentinel only when it ends the output and no eligible task is left
+
+Review: APPROVED 8cf04fd304adbaa9446d9c7f8ecfebfcaa6f4e9e
+
+Verified on the reviewed commit: ruff clean; pytest 1834 passed, 4 skipped (two parallel shards covering every test file); all 55 tests in tests/integration pass.
+
+Commit: `3d10eb5` - task-355: bump plugin version to 0.29.0 (minor)
 <!-- SECTION:NOTES:END -->
