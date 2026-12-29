@@ -4,7 +4,7 @@ title: Fix the broken bats tests and run bats in the pre-merge checks and CI
 status: In Progress
 assignee: []
 created_date: '2026-12-29T10:35:49Z'
-updated_date: '2026-12-29T11:11:29Z'
+updated_date: '2026-12-29T11:18:37Z'
 labels: []
 dependencies: []
 priority: high
@@ -45,6 +45,7 @@ The real workflow run can only be seen after a push, which the owner does. Recor
 - [x] #7 A failing bats step in .github/workflows/test.yml does not stop the later test steps from running, and the job still fails
 - [x] #8 The Test line in the Project-Specific section of CLAUDE.md names both uv run pytest and bats tests/unit tests/integration tests/e2e, and the README Testing section says both run before a merge
 - [x] #9 uv run ruff check . and uv run pytest pass
+- [x] #10 npm install -g backlog.md@1.57.4 into a temporary prefix succeeds and its backlog --version prints 1.57.4; uv --version prints 0.12.19 and uv run ruff check . passes with it
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -56,4 +57,9 @@ Commit: `20da098` - task-356: fix the broken bats tests and run every suite in t
 
 Verified: fresh clone of the branch: bats tests/unit 227 ok, 0 not ok. Working tree: unit 227, integration 55, e2e 6, 0 not ok. ruff clean, pytest 1834 passed, 4 skipped (run as three shards). AC 2: with the registry body emptied in a throwaway clone the parity test fails at '[ "$expected" -gt 0 ]'. The bats, ruff and pytest steps carry if: !cancelled(), so they run after a failed step and the job still fails.
 After the push: the real workflow run has not been seen; the first run of the tests workflow after the push has to be checked by hand.
+
+Commit: `427dd2f` - task-356: check out the full history in the tests workflow
+
+AC 10: npm install -g --prefix <tmp> backlog.md@1.57.4 -> 'added 2 packages', backlog --version -> 1.57.4; uv --version -> 'uv 0.12.19 (aarch64-unknown-linux-musl)', uv run ruff check . -> 'All checks passed!'. The astral-sh/setup-uv action itself runs only on GitHub, so it is covered by the check of the first run after the push.
+CI-like run (clean HOME, no git identity, depth-1 clone): integration and e2e pass, pytest 1811 passed, 27 skipped, 21 of them for missing git history. The checkout now uses fetch-depth: 0; in a full-history clone the nine files with skips give 244 passed, 6 skipped, none for history.
 <!-- SECTION:NOTES:END -->
