@@ -674,7 +674,7 @@ Compare each managed file against its current template by running `bash ${CLAUDE
 
 1. **`ralph.sh`** — exact content match against `templates/root/ralph.sh`
 2. **`refine.sh`** — exact content match against `templates/root/refine.sh`
-3. **`CLAUDE.md`** — compare only lines **above** the `## Project-Specific` heading against the same region in `templates/root/CLAUDE.md`. Everything from `## Project-Specific` down (including conventions) is the project block and must never be touched.
+3. **`CLAUDE.md`** — compare only lines **above** the `## Project-Specific` heading against the same region in `templates/root/CLAUDE.md`. Everything from `## Project-Specific` down (including conventions) is the project block and must never be touched. **The only exception** is one sentence that the docs conventions shipped by mistake (the pre-TASK-354 "Headings are in English (naming-guard); …"; `naming-guard.sh` does not check headings). Whatever the status of the generic section, run `bash ${CLAUDE_PLUGIN_ROOT}/skills/ralph-init/scripts/english-headings-sentence.sh check CLAUDE.md` when the file exists. Exit 0 adds nothing to the table: the sentence is absent, already replaced, or reworded by the project, which is then left alone and not reported. Exit 1 means the exact old sentence is there: add the row `CLAUDE.md (headings sentence)` with status **outdated**, and U4 offers the replacement. Exit 2 is a read error — report it and add no row.
 4. **`.git/hooks/post-commit`** — in a clone whose git config `ralph.pluginHooks` is true, exact content match against the plugin shim `templates/shims/git-hook`; otherwise (a legacy copy) against the plugin's body `${CLAUDE_PLUGIN_ROOT}/git-hooks/post-commit`. The three git hooks are read from the directory git runs hooks from (`git rev-parse --git-path hooks`: `core.hooksPath`, or the common dir's `hooks/` in a linked worktree), and are still reported and accepted as `.git/hooks/<name>`; without a `.git` directory or file they are **skipped**
 5. **`.git/hooks/commit-msg`** — the same, against the shim or `${CLAUDE_PLUGIN_ROOT}/git-hooks/commit-msg`
 6. **`.git/hooks/pre-commit`** — the same, against the shim or `${CLAUDE_PLUGIN_ROOT}/git-hooks/pre-commit` (125-byte filename-length guard + Unicode NFC/NFD duplicate guard, see TASK-136)
@@ -723,6 +723,7 @@ plugin hooks                                 missing (not migrated)
 - **`.claude/settings.json`** (skipped, but read it): if it registers hooks of the project's own, tell the user to convert each `command` to the `"$CLAUDE_PROJECT_DIR"/.claude/hooks/<name>.sh` form. Claude Code runs hook commands from the session's current directory, so a relative `.claude/hooks/<name>.sh` fails with "No such file or directory" after any `cd <subdir>`, and the guard is silently skipped.
 - **`.claude/settings.local.json`**: show the unified diff (`diff -u`) because the project may have custom permissions the user wants to preserve.
 - **`CLAUDE.md`**: show a plain language summary of what changed in the generic section (above `## Project-Specific`).
+- **`CLAUDE.md (headings sentence)`** when U2 added the row: print the `check` output line and say that the sentence makes agents and the task-reviewer treat headings in the project's working language as defects. The replacement is offered separately in U4 ("Headings sentence on upgrade"); the batch answer below neither accepts nor skips it. It is pending work: when every other file is **current** or **skipped**, do not print "All Ralph files are up to date." — skip the batch question and go straight to that U4 offer.
 - **`.claude/brainstorm-rules.md`**: show a plain language summary of what changed in the Ralph-managed region (above `## Project additions`).
 - **`.devcontainer/devcontainer.json`** and **`.devcontainer/init-firewall.sh`**: show a plain language summary of what changed.
 - **`.devcontainer/container-settings.local.json`**: show the unified diff (`diff -u`) — it is three lines, and it is the file that decides whether the container runs with the sandbox off.
@@ -732,7 +733,7 @@ plugin hooks                                 missing (not migrated)
 - **`.devcontainer/Dockerfile`** when U2's status includes `outdated node base`: print the `check` output line and say that the base is older than the shipped `node:24-bookworm`. When its major is below 22 — the pinned Claude Code declares `engines.node >=22.0.0` — also say that the image build warns `EBADENGINE`, the CLI runs on an unsupported Node, and the next Claude Code release that relies on newer Node APIs breaks the container. The patch is offered in U4 ("Outdated Node base on upgrade"). This is pending work too: never print "All Ralph files are up to date." while it is in the status.
 - **`.devcontainer/Dockerfile`** when U2's status includes `unpinned backlog`: print the `check` output line and say that backlog.md is not pinned — the next rebuild of the npm step (a Claude Code bump, `--no-cache`) installs whatever npm has, possibly a major this Ralph version does not support, and every Ralph iteration's `backlog` calls then run on it. The patch is offered in U4 ("Unpinned backlog.md on upgrade"). This is pending work too: never print "All Ralph files are up to date." while it is in the status.
 
-If all files are **current** or **skipped** — except a Dockerfile whose status includes `early claude-code arg`, `floating uv copy`, `stale runtime copy`, `broad sudoers chown`, `outdated node base` or `unpinned backlog`, which is pending work (see the bullets above) — print "All Ralph files are up to date." and stop.
+If all files are **current** or **skipped** — except a Dockerfile whose status includes `early claude-code arg`, `floating uv copy`, `stale runtime copy`, `broad sudoers chown`, `outdated node base` or `unpinned backlog`, and except a `CLAUDE.md (headings sentence)` row, which are pending work (see the bullets above) — print "All Ralph files are up to date." and stop.
 
 **Then ask:**
 ```
@@ -812,6 +813,17 @@ For each file the user approved:
   4. Read `templates/root/CLAUDE.md`
   5. Take everything **above** `## Project-Specific` from the template — this is the **generic block**
   6. Write: generic block + project block (concatenated, no extra blank lines between them)
+- **Headings sentence on upgrade (`CLAUDE.md`, project block):** the only exception to leaving the project block untouched, and confirm-only. Only when U2 added the `CLAUDE.md (headings sentence)` row, and after the special merge above when that ran:
+  1. Run `bash ${CLAUDE_PLUGIN_ROOT}/skills/ralph-init/scripts/english-headings-sentence.sh patch CLAUDE.md > CLAUDE.md.patched`. The script only prints; it never writes `CLAUDE.md`. It replaces that one sentence and keeps every other byte.
+  2. **Any exit other than 0:** delete `CLAUDE.md.patched`, show the script's stderr, leave `CLAUDE.md` untouched, and label the outcome `failed` in U5.
+  3. **Exit 0:** show `diff -u CLAUDE.md CLAUDE.md.patched` and ask:
+
+     ```
+     CLAUDE.md says that document headings are in English, but no hook checks headings.
+     Replace that sentence so that headings use the project's working language? [y/N]
+     ```
+
+  4. On **y**: `cat CLAUDE.md.patched > CLAUDE.md && rm CLAUDE.md.patched` (not `mv`, which would replace a symlinked `CLAUDE.md`) and label the outcome `updated` in U5. On **N** (default) or an empty answer: delete `CLAUDE.md.patched`, leave `CLAUDE.md` untouched, and label the outcome `skipped (user)`. The next upgrade run offers it again, because U2 re-derives the row from the file.
 - **`.claude/brainstorm-rules.md` (special merge — section-aware)**:
   1. Read the existing `.claude/brainstorm-rules.md`.
   2. Locate the first line that exactly equals `## Project additions` (line-level exact match).
@@ -1039,6 +1051,7 @@ Use these labels:
 - **current** — file already matched the template
 - **skipped (reason)** — file was excluded from checks, with reason in parentheses
 - **skipped (user)** — user chose to skip this file
+- **`CLAUDE.md (headings sentence)`** — print this row only when U2 added it: **updated**, **skipped (user)** or **failed**, the outcome of the U4 "Headings sentence on upgrade" offer
 - **skipped (append-only; .venv/ appended)** / **skipped (append-only; obsidian settings appended)** — `.gitignore` only: the U4 `.venv/` step or the U4 "Obsidian per-machine settings on upgrade" step appended a missing line; when both fire, join them as `skipped (append-only; .venv/ appended; obsidian settings appended)`.
 - **skipped (assembled; runtime copy patched)** / **skipped (assembled; stale runtime copy, user declined)** / **skipped (assembled; stale runtime copy, patch by hand)** — `.devcontainer/Dockerfile` only: the outcome of the U4 "Stale language-runtime copy on upgrade" offer. A declined or by-hand result means `python3` in the image still cannot start.
 - **skipped (assembled; uv pin patched)** / **skipped (assembled; floating uv copy, user declined)** / **skipped (assembled; floating uv copy, needs devcontainer.json)** — `.devcontainer/Dockerfile` only: the outcome of the U4 "uv version pin on upgrade" offer. The last two mean uv is still unpinned; the next upgrade run offers the patch again.

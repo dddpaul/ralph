@@ -98,5 +98,5 @@ A project may be stricter (for example, requiring a named approver); it may not 
 The "Terminology discipline" section in CLAUDE.md requires the project's documents and an agent's own answers to use the working language. This rule applies that to the one output the reviewer itself writes: the review report.
 
 - Rule IDs, file paths, command names, identifiers and quoted code or output stay verbatim.
-- Headings stay English where a naming hook enforces it (see R-DOCS-2).
+- The report's headings are in the working language too; no hook checks them.
 - A report written in another language is the reviewer's own defect to fix before returning it, never a finding against the author.

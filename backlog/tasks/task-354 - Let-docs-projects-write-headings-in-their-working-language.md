@@ -1,9 +1,10 @@
 ---
 id: TASK-354
 title: Let docs projects write headings in their working language
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-29T08:02:45Z'
+updated_date: '2026-12-29T08:38:17Z'
 labels: []
 dependencies: []
 priority: medium
@@ -43,11 +44,27 @@ Headings are written in the working language too; only backlog artifact titles (
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The old sentence "Headings are in English (naming-guard)" is gone from templates/root/CLAUDE.conventions.docs.md, and the new sentence from the description is there
-- [ ] #2 R-DOCS-9 in rules/task-reviewer-rules.docs.md no longer says that headings stay English and says the report headings use the working language; R-DOCS-2 is unchanged
-- [ ] #3 The new script's check reports a CLAUDE.md that contains the exact old sentence and passes one that has the new sentence, a reworded sentence, or no such section
-- [ ] #4 The new script's patch replaces only that sentence, leaves every other byte of CLAUDE.md unchanged, and changes nothing on a second run; tests cover this
-- [ ] #5 ralph-init SKILL.md U2, U3 and U4 describe the check and the confirm-first offer, and name it as the only exception to leaving the project block untouched
-- [ ] #6 The new script satisfies R-INFRA-3 (bash 3.2, BSD and GNU tools)
-- [ ] #7 uv run ruff check . and uv run pytest pass, and the template-parity and task-reviewer-rules-loading bats tests pass
+- [x] #1 The old sentence "Headings are in English (naming-guard)" is gone from templates/root/CLAUDE.conventions.docs.md, and the new sentence from the description is there
+- [x] #2 R-DOCS-9 in rules/task-reviewer-rules.docs.md no longer says that headings stay English and says the report headings use the working language; R-DOCS-2 is unchanged
+- [x] #3 The new script's check reports a CLAUDE.md that contains the exact old sentence and passes one that has the new sentence, a reworded sentence, or no such section
+- [x] #4 The new script's patch replaces only that sentence, leaves every other byte of CLAUDE.md unchanged, and changes nothing on a second run; tests cover this
+- [x] #5 ralph-init SKILL.md U2, U3 and U4 describe the check and the confirm-first offer, and name it as the only exception to leaving the project block untouched
+- [x] #6 The new script satisfies R-INFRA-3 (bash 3.2, BSD and GNU tools)
+- [x] #7 uv run ruff check . and uv run pytest pass, and the template-parity and task-reviewer-rules-loading bats tests pass
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Plan: replace the sentence in the docs conventions template and the R-DOCS-9 bullet; add scripts/english-headings-sentence.sh (check/patch, prints only, awk with fixed-string match, keeps a missing final newline); wire it into SKILL.md U2/U3/U4/U5 as the one named exception to the untouched project block; tests in tests/python/test_upgrade_english_headings.py.
+
+Commit: `0fcb6e9` - task-354: write docs headings in the working language and offer the fix on upgrade
+
+Verified: ruff clean; pytest 1818 passed, 4 skipped; template-parity and task-reviewer-rules-loading bats pass. The script parses in the bash 3.2 test and uses only grep -aFnq, tail -c and POSIX awk (also tested under mawk when installed).
+
+Review: APPROVED b4f68248f74ae1f8ded5132e0bd69a2578515668
+
+Correction: the bash 3.2 parse test skips here (/bin/bash is version 5); only its static bash 4+ scan ran, and the reviewer read the script for 3.2 and BSD portability. Reviewer minor, not changed: the new script is mode 100644, like legacy-docs-rules.sh and managed-file-drift.sh; every caller runs it through bash. Done: the docs conventions and R-DOCS-9 put headings in the working language; upgrade offers existing projects the same sentence through english-headings-sentence.sh.
+
+Commit: `fbfe6bf` - task-354: bump plugin version to 0.28.0 (minor)
+<!-- SECTION:NOTES:END -->
