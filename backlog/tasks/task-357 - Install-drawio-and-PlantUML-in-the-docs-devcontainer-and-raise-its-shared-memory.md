@@ -3,10 +3,10 @@ id: TASK-357
 title: >-
   Install drawio and PlantUML in the docs devcontainer and raise its shared
   memory
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-29T13:12:12Z'
-updated_date: '2026-12-29T14:40:47Z'
+updated_date: '2026-12-29T14:55:02Z'
 labels: []
 dependencies: []
 priority: medium
@@ -133,4 +133,10 @@ docker cp ralph-docs-357:/tmp/o "$W/result"; docker rm ralph-docs-357; echo "$W/
 ```
 
 Host check (2026-12-29, macOS arm64 host, docker in colima; AC #5 and #10): image assembled from Dockerfile.base and the docs fragments with the template's pinned build args; docker build rc 0. An earlier attempt stopped at 'uv python install' in Dockerfile.base on a download timeout, a network failure outside this diff. The image was built from aaf661e; 69277af changes only comments in the fragment. Run as node with --shm-size=1g (/dev/shm 1.0G): 'drawio-headless -x -f png -o out.png sample.drawio' rc 0, 5880-byte 424x64 PNG; PlantUML version 1.2026.10; 'plantuml -charset UTF-8 -failfast2 -tpng sample.puml comp.puml' rc 0, 3183-byte sequence diagram and 1885-byte component diagram (graphviz). All three PNGs viewed: Cyrillic labels and edge labels are readable. drawio prints harmless dbus errors on stderr. The same small samples also export with a 64 MB /dev/shm, so the flag's effect on large diagrams was not measured here. amd64 was not built.
+
+Review: APPROVED 129bb6aee49be87bfdaf414b38ae8280806d678b
+
+Final gate on the macOS host at the reviewed commit: ruff clean, pytest and bats (288) pass. The next Ralph run in this repo needs rebuild=true.
+
+Commit: `e274824` - task-357: bump plugin version to 0.29.1 (patch)
 <!-- SECTION:NOTES:END -->
