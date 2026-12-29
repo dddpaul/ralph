@@ -1,10 +1,10 @@
 ---
 id: TASK-354
 title: Let docs projects write headings in their working language
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-29T08:02:45Z'
-updated_date: '2026-12-29T08:27:56Z'
+updated_date: '2026-12-29T08:37:55Z'
 labels: []
 dependencies: []
 priority: medium
@@ -61,4 +61,8 @@ Plan: replace the sentence in the docs conventions template and the R-DOCS-9 bul
 Commit: `0fcb6e9` - task-354: write docs headings in the working language and offer the fix on upgrade
 
 Verified: ruff clean; pytest 1818 passed, 4 skipped; template-parity and task-reviewer-rules-loading bats pass. The script parses in the bash 3.2 test and uses only grep -aFnq, tail -c and POSIX awk (also tested under mawk when installed).
+
+Review: APPROVED b4f68248f74ae1f8ded5132e0bd69a2578515668
+
+Correction: the bash 3.2 parse test skips here (/bin/bash is version 5); only its static bash 4+ scan ran, and the reviewer read the script for 3.2 and BSD portability. Reviewer minor, not changed: the new script is mode 100644, like legacy-docs-rules.sh and managed-file-drift.sh; every caller runs it through bash. Done: the docs conventions and R-DOCS-9 put headings in the working language; upgrade offers existing projects the same sentence through english-headings-sentence.sh.
 <!-- SECTION:NOTES:END -->
