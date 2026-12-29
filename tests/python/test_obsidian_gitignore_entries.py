@@ -260,6 +260,30 @@ def test_upgrade_step_lists_warns_then_asks_with_no_as_default() -> None:
         assert part in warning
 
 
+@pytest.mark.parametrize("staged", [True, False])
+def test_the_advice_for_other_clones_unblocks_the_pull(
+    vault: Path, tmp_path: Path, staged: bool
+) -> None:
+    git(vault, "add", ".")
+    git(vault, "commit", "-qm", "track the folder")
+    clone = tmp_path / "clone"
+    git(tmp_path, "clone", "-q", str(vault), str(clone))
+    git(vault, "rm", "-rq", "--cached", ".obsidian")
+    git(vault, "commit", "-qm", "untrack the folder")
+    (clone / ".obsidian/app.json").write_text("{}\n")
+    if staged:
+        git(clone, "add", ".obsidian")
+
+    with pytest.raises(subprocess.CalledProcessError):
+        git(clone, "pull", "-q", "--ff-only")
+    match = re.search(r"discard those changes with `git ([^`]+)`", upgrade_step())
+    assert match, "the upgrade step lost its advice for other clones"
+    git(clone, *match.group(1).split())
+    git(clone, "pull", "-q", "--ff-only")
+
+    assert git(clone, "ls-files", ".obsidian") == ""
+
+
 def test_u5_lists_the_labels() -> None:
     assert f"`{LABEL}`" in upgrade_step()
     labels = section("Use these labels:", "\n\n")
