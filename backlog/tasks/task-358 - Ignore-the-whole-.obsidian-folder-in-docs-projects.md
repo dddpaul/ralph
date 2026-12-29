@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-29T14:55:49Z'
-updated_date: '2026-12-29T15:33:04Z'
+updated_date: '2026-12-29T15:33:16Z'
 labels: []
 dependencies: []
 priority: medium
@@ -69,4 +69,6 @@ Commit: `bfb6ad5` - task-358: report a reviewer conf that git still ignores and 
 Review: APPROVED bfb6ad5bc176cd908a6238f63273cea426157a49
 
 Done: scripts/docs-project.sh (detect/check/apply) is shared by Init Step 3.9 and Upgrade U2/U4; the U4 step warns, asks (default no) and untracks. The upgrade branch's own merge also deletes the local files, so the warning covers it. ruff clean, pytest 1864 passed / 4 skipped, bats 288 ok. Follow-up: SKILL.md advice 'git checkout -- .obsidian' does not discard staged changes; 'git checkout HEAD -- .obsidian' probably would (untested).
+
+Commit: `e473243` - task-358: bump plugin version to 0.30.0 (minor)
 <!-- SECTION:NOTES:END -->
