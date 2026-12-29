@@ -6,6 +6,8 @@ This is a documentation project using Obsidian for markdown editing and the /ppt
 - Use Obsidian wikilinks (`[[page]]`) for internal cross-references
 - Generate presentations with the /pptx skill and python-pptx
 - Convert presentations to PDF with LibreOffice when needed: `libreoffice --headless --convert-to pdf file.pptx`
+- Export draw.io diagrams to PNG in the devcontainer: `drawio-headless -x -f png -o file.png file.drawio`
+- Render PlantUML diagrams to PNG in the devcontainer: `plantuml -charset UTF-8 -failfast2 -tpng file.puml`
 
 **Markdown Standards**
 
