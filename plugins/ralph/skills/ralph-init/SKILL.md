@@ -403,16 +403,21 @@ Copy Obsidian configuration from templates:
 - `templates/obsidian/hotkeys.json` → `.obsidian/hotkeys.json`
 - `templates/obsidian/snippets/wide-tables.css` → `.obsidian/snippets/wide-tables.css`
 
-Also append these entries to `.gitignore` (don't duplicate existing lines):
+These are local defaults, not shared files: Obsidian rewrites `app.json` whenever a setting changes, and a tracked copy would leave uncommitted changes every time the vault is opened. So the whole folder is ignored. A fresh clone then has no `.obsidian/`, and `docs_rules=on` in `.claude/task-reviewer.conf` is what marks the project as Documentation / Mixed there: the `task-reviewer` agent applies the shared docs rules by it, and Upgrade Mode recognises the project by it.
+
+After copying the three files, run:
+
+```bash
+bash ${CLAUDE_PLUGIN_ROOT}/skills/ralph-init/scripts/docs-project.sh apply .
 ```
-# Obsidian (vault-local state — not shared)
-.obsidian/workspace.json
-.obsidian/workspace-mobile.json
-.obsidian/plugins/
-.obsidian/community-plugins.json
-.obsidian/appearance.json
-.obsidian/core-plugins.json
+
+It appends this block to `.gitignore`, unless a line already ignores the whole folder:
 ```
+# Obsidian (local settings: Obsidian rewrites them whenever one changes)
+.obsidian/
+```
+
+It also adds `docs_rules=on` to `.claude/task-reviewer.conf`, creating the file when needed, unless the file already has a `docs_rules` line; every other line is kept. When git ignores that file, it appends `!.claude/task-reviewer.conf` to `.gitignore` as well. Relay a `WARN` if it prints one. Exit 2 is a usage or read error — stop and report it.
 
 ### 3.10 Verify `settings.local.json` pptx helper rules landed (Documentation / Mixed only)
 
@@ -499,7 +504,8 @@ Files created:
                                migrate-plugin-hooks.sh clone after git pull)
   .claude/brainstorm-rules.md - Phase 3/4 brainstorm rules (section-aware merge on upgrade)
   .devcontainer/        - (if applicable) Sandboxed execution environment
-  .obsidian/            - (if Documentation/Mixed) Obsidian vault configuration
+  .obsidian/            - (if Documentation/Mixed) Obsidian defaults, local (ignored by git)
+  .claude/task-reviewer.conf - (if Documentation/Mixed) docs_rules=on: shared docs review rules
 
 Usage:
   ./ralph.sh --tool claude       # Run with Claude Code (default)
@@ -568,6 +574,8 @@ If a helper prompts, check the Claude Code version first: builds before 2.1.280 
 Activated when the user says `upgrade ralph`, `ralph upgrade`, `update ralph files`, or passes `--upgrade`. This flow updates existing Ralph infrastructure files to the latest template versions without losing project-specific customizations.
 
 **This is a separate flow from init.** Do not run init steps. Do not ask clarifying questions (Q0–Q4). The upgrade flow reads existing files, compares them against templates, and offers to update outdated ones.
+
+**Documentation / Mixed on upgrade.** There is no Q0 answer here, so every step below that applies to Documentation / Mixed projects only uses one check: `bash ${CLAUDE_PLUGIN_ROOT}/skills/ralph-init/scripts/docs-project.sh detect .`. Exit 0 means Documentation / Mixed: `.obsidian/` exists, or the last `docs_rules` line in `.claude/task-reviewer.conf` is `docs_rules=on`. Exit 1 means neither; exit 2 is a usage or read error — stop and report it. Never test for the folder alone: it is ignored by git, so a fresh clone lacks it.
 
 ---
 
@@ -691,7 +699,7 @@ Compare each managed file against its current template by running `bash ${CLAUDE
 10. **`.devcontainer/devcontainer.json`** — exact content match against `templates/devcontainer/devcontainer.json` once the project's own `runArgs` elements are kept (see "Project `runArgs` in `devcontainer.json`" under U4): **current** when the file equals `bash ${CLAUDE_PLUGIN_ROOT}/skills/ralph-init/scripts/merge-runargs.sh templates/devcontainer/devcontainer.json .devcontainer/devcontainer.json` byte for byte. If `.devcontainer/` directory does not exist, status is **skipped**.
 11. **`.devcontainer/init-firewall.sh`** — exact content match against `templates/devcontainer/init-firewall.sh`. If `.devcontainer/` directory does not exist, status is **skipped**.
 12. **`.devcontainer/Dockerfile`** — always **skipped** (assembled from fragments, cannot diff meaningfully). It is still **checked**, not silently passed over: run `bash ${CLAUDE_PLUGIN_ROOT}/skills/ralph-init/scripts/stale-runtime-copy.sh check .devcontainer/Dockerfile`. Exit 0 keeps the plain `skipped (assembled)`; exit 1 means the file still copies a foreign interpreter over `/usr/local` — status **skipped (assembled; stale runtime copy)**, and U4 offers the in-place patch. Then, independently, run `bash ${CLAUDE_PLUGIN_ROOT}/skills/ralph-init/scripts/floating-uv-copy.sh check .devcontainer/Dockerfile`. Exit 1 means uv is still copied from a floating tag (the pre-TASK-251 `COPY --from=ghcr.io/astral-sh/uv:latest`, not the `ghcr.io/astral-sh/uv:${UV_VERSION}` stage) — status **skipped (assembled; floating uv copy)**, and U4 offers the uv pin patch. This check reads the Dockerfile alone, never `devcontainer.json`'s status, so a project that declined the uv patch on an earlier run is flagged again on every later one. Two more checks run on the same file, also independently: `bash ${CLAUDE_PLUGIN_ROOT}/skills/ralph-init/scripts/early-claude-arg.sh check .devcontainer/Dockerfile` — exit 1 means `ARG CLAUDE_CODE_VERSION` is declared above other `RUN` steps in the final stage (the pre-TASK-272 layout), so every Claude Code bump rebuilds the whole image — status **skipped (assembled; early claude-code arg)**; and `bash ${CLAUDE_PLUGIN_ROOT}/skills/ralph-init/scripts/broad-sudoers-chown.sh check .devcontainer/Dockerfile` — exit 1 means the `node-firewall` sudoers grant still allows a bare `/bin/chown` (the pre-TASK-271 rule), with which `node` can take over the root-run `init-firewall.sh` and get root — status **skipped (assembled; broad sudoers chown)**. A fifth check runs on the same file, also independently: `bash ${CLAUDE_PLUGIN_ROOT}/skills/ralph-init/scripts/outdated-node-base.sh check .devcontainer/Dockerfile` — exit 1 means the devcontainer stage (the last `FROM`) is a `node:<major>` image whose major is below the shipped base's (for example `FROM node:20`, the pre-TASK-347 base, on which the pinned Claude Code warns `EBADENGINE`) — status **skipped (assembled; outdated node base)**. A sixth check runs on the same file, also independently: `bash ${CLAUDE_PLUGIN_ROOT}/skills/ralph-init/scripts/unpinned-backlog.sh check .devcontainer/Dockerfile` — exit 1 means the npm step in the devcontainer stage installs `backlog.md` with no pinned version (the pre-TASK-349 bare `backlog.md`), so the next rebuild of that step takes whatever npm has — status **skipped (assembled; unpinned backlog)**. U4 offers a patch for each. Any of the six conditions can hold at once; join them in the order claude arg, uv, runtime copy, sudoers, node base, unpinned backlog — e.g. **skipped (assembled; floating uv copy; stale runtime copy)** or **skipped (assembled; early claude-code arg; floating uv copy; broad sudoers chown; outdated node base; unpinned backlog)**. Exit 2 from any check is a read error — report it and keep the plain `skipped (assembled)`. The file is never added to the mirror registry: it is patched in place, not re-synced.
-13. **`.gitignore`** — always **skipped** (append-only logic in init flow)
+13. **`.gitignore`** — always **skipped** (append-only logic in init flow). Independently, run `bash ${CLAUDE_PLUGIN_ROOT}/skills/ralph-init/scripts/docs-project.sh check .`. Exit 0 adds nothing to the table: the project is not Documentation / Mixed, or nothing is pending. Exit 1 prints one line per pending change — `.gitignore` does not ignore the whole `.obsidian/` folder, `.claude/task-reviewer.conf` has no `docs_rules` line or is itself ignored, or files under `.obsidian/` are tracked: add the row `.obsidian/ (local settings)` with status **outdated**, and U4 handles it. Exit 2 is a usage or read error — report it and add no row.
 14. **`.claude/brainstorm-rules.md`** — managed via section-aware merge: pre-heading content is regenerated from `templates/claude/brainstorm-rules.md`; the `## Project additions` heading and everything below it are preserved verbatim. Status is **current** when the pre-heading region matches the template byte-for-byte; **outdated** when it differs; **missing** when the file does not exist (would be created from template).
 15. **`.devcontainer/container-settings.local.json`** — exact content match against `templates/devcontainer/container-settings.local.json`. If `.devcontainer/` directory does not exist, status is **skipped**; if the directory exists but the file does not (every project that predates this scheme), status is **missing** and U4 creates it. It must be created whenever `.devcontainer/devcontainer.json` is updated: the new mount binds this file, and a missing bind source makes Docker materialize a directory at the source path, breaking container creation.
 
@@ -731,6 +739,7 @@ plugin hooks                                 missing (not migrated)
 - **`.claude/settings.local.json`**: show the unified diff (`diff -u`) because the project may have custom permissions the user wants to preserve.
 - **`CLAUDE.md`**: show a plain language summary of what changed in the generic section (above `## Project-Specific`).
 - **`CLAUDE.md (headings sentence)`** when U2 added the row: print the `check` output line and say that the sentence makes agents and the task-reviewer treat headings in the project's working language as defects. The replacement is offered separately in U4 ("Headings sentence on upgrade"); the batch answer below neither accepts nor skips it. It is pending work: when every other file is **current** or **skipped**, do not print "All Ralph files are up to date." — skip the batch question and go straight to that U4 offer.
+- **`.obsidian/ (local settings)`** when U2 added the row: print the `check` output lines and say that Obsidian rewrites these files, so tracked copies leave uncommitted changes that block `shared-backlog.sh`. The step runs separately in U4 ("Obsidian folder on upgrade"); the batch answer below neither accepts nor skips it, except that **none / cancel** skips it too. It is pending work: when every other file is **current** or **skipped**, do not print "All Ralph files are up to date." — skip the batch question and go straight to that U4 step.
 - **`.claude/brainstorm-rules.md`**: show a plain language summary of what changed in the Ralph-managed region (above `## Project additions`).
 - **`.devcontainer/devcontainer.json`** and **`.devcontainer/init-firewall.sh`**: show a plain language summary of what changed.
 - **`.devcontainer/container-settings.local.json`**: show the unified diff (`diff -u`) — it is three lines, and it is the file that decides whether the container runs with the sandbox off.
@@ -740,7 +749,7 @@ plugin hooks                                 missing (not migrated)
 - **`.devcontainer/Dockerfile`** when U2's status includes `outdated node base`: print the `check` output line and say that the base is older than the shipped `node:24-bookworm`. When its major is below 22 — the pinned Claude Code declares `engines.node >=22.0.0` — also say that the image build warns `EBADENGINE`, the CLI runs on an unsupported Node, and the next Claude Code release that relies on newer Node APIs breaks the container. The patch is offered in U4 ("Outdated Node base on upgrade"). This is pending work too: never print "All Ralph files are up to date." while it is in the status.
 - **`.devcontainer/Dockerfile`** when U2's status includes `unpinned backlog`: print the `check` output line and say that backlog.md is not pinned — the next rebuild of the npm step (a Claude Code bump, `--no-cache`) installs whatever npm has, possibly a major this Ralph version does not support, and every Ralph iteration's `backlog` calls then run on it. The patch is offered in U4 ("Unpinned backlog.md on upgrade"). This is pending work too: never print "All Ralph files are up to date." while it is in the status.
 
-If all files are **current** or **skipped** — except a Dockerfile whose status includes `early claude-code arg`, `floating uv copy`, `stale runtime copy`, `broad sudoers chown`, `outdated node base` or `unpinned backlog`, and except a `CLAUDE.md (headings sentence)` row, which are pending work (see the bullets above) — print "All Ralph files are up to date." and stop.
+If all files are **current** or **skipped** — except a Dockerfile whose status includes `early claude-code arg`, `floating uv copy`, `stale runtime copy`, `broad sudoers chown`, `outdated node base` or `unpinned backlog`, and except a `CLAUDE.md (headings sentence)` or `.obsidian/ (local settings)` row, which are pending work (see the bullets above) — print "All Ralph files are up to date." and stop.
 
 **Then ask:**
 ```
@@ -788,7 +797,7 @@ For each file the user approved:
     && mv .claude/settings.local.json.tmp .claude/settings.local.json
   ```
 
-  Then, **if the project is Documentation or Mixed** (detect via an existing `.obsidian/` directory), run the Step 3.7b pptx merge. User-added custom permissions in the existing `allow` array are preserved by both merges. The plugin-hooks migration above then drops the common rules the user settings hold. Once the project is migrated, U2 item 9 no longer compares this file; before that, the file is **current** only when it holds the template rules and no other key.
+  Then, **if the project is Documentation or Mixed** (`docs-project.sh detect .` exits 0), run the Step 3.7b pptx merge. User-added custom permissions in the existing `allow` array are preserved by both merges. The plugin-hooks migration above then drops the common rules the user settings hold. Once the project is migrated, U2 item 9 no longer compares this file; before that, the file is **current** only when it holds the template rules and no other key.
 
   That merge would also preserve **dead helper rules** from earlier versions, so strip them afterwards. Ralph seeds no helper rule any more (Step 3.7a), and both older shapes are dead: pre-marketplace rules naming `.claude/skills/ralph-run/` or `.claude/skills/ralph-status/` (in either `$HOME/...` or absolute form — those files no longer exist), and plugin-cache rules pinned to a concrete version (`.../ralph/0.1.0/skills/...` — dead at the first plugin upgrade after they were written). List them first, then remove them:
 
@@ -800,7 +809,7 @@ For each file the user approved:
     && mv .claude/settings.local.json.tmp .claude/settings.local.json
   ```
 
-  Report every removed rule by name in the U5 summary (`removed dead helper rule: <rule>`), or `no dead helper rules found`. After any merge, run the Step 3.10 verification block (pptx rules, Documentation / Mixed only) and surface any `WARN` to the user before completing the upgrade.
+  Report every removed rule by name in the U5 summary (`removed dead helper rule: <rule>`), or `no dead helper rules found`. After any merge, run the Step 3.10 verification block (pptx rules, Documentation / Mixed only: `docs-project.sh detect .` exits 0) and surface any `WARN` to the user before completing the upgrade.
 - **`.devcontainer/devcontainer.json`**: overwrite with the template merged with the project's own `runArgs` elements, never with the bare template:
 
   ```bash
@@ -837,7 +846,7 @@ For each file the user approved:
   3. **If the heading is present:** split the existing file at that line. The heading + everything below is the **user block** (preserved verbatim). Read `templates/claude/brainstorm-rules.md` and take everything **above** the same `## Project additions` heading — this is the **template block**. Write: template block + user block (concatenated, no extra blank lines between them).
   4. **If the heading is absent** (legacy file lacking the convention): one-time migration. Treat the entire existing file as user content. Write: template block (everything above `## Project additions` in the template) + the template's `## Project additions` heading + HTML comment + the existing file content appended verbatim below the heading.
   5. Write the merged result back to `.claude/brainstorm-rules.md`.
-- **`.claude/task-reviewer-rules.md`** — project-owned: upgrade **never** creates, edits or overwrites it. One read-only check, Documentation / Mixed only: early projects got `R-DOCS-1..3` copied into this file, so print a hint for every `## ` heading of the project file that also appears verbatim in the shared rules shipped in the plugin:
+- **`.claude/task-reviewer-rules.md`** — project-owned: upgrade **never** creates, edits or overwrites it. One read-only check, Documentation / Mixed only (`docs-project.sh detect .` exits 0): early projects got `R-DOCS-1..3` copied into this file, so print a hint for every `## ` heading of the project file that also appears verbatim in the shared rules shipped in the plugin:
 
   ```bash
   bundle="${CLAUDE_PLUGIN_ROOT}"/skills/ralph-init/rules/task-reviewer-rules.docs.md
@@ -997,7 +1006,24 @@ All seven Dockerfile outcomes join in one label in the order version pin, claude
 
 In the same case — and only then, since a project without `.devcontainer/` never gets the mountpoint — append `.venv/` to `.gitignore` if absent: the overlay creates an empty `.venv/` directory in the project root even for non-Python projects. `.gitignore` is skipped by the U2 status table (append-only, never diffed), so this step is the one place the entry gets added on upgrade; when it fires, label the file `skipped (append-only; .venv/ appended)` in the U5 summary instead of the plain `skipped (append-only)`.
 
-**Obsidian per-machine settings on upgrade:** projects bootstrapped before TASK-346 do not ignore `.obsidian/appearance.json` (theme, fonts, CSS snippet toggles) or `.obsidian/core-plugins.json` (which core plugins are on), which Obsidian writes per machine, so both show up untracked once the vault is opened. When the project has an `.obsidian/` directory, with or without `.devcontainer/`, append each of the two lines that is absent from `.gitignore` — never a duplicate. Like the `.venv/` step above, this is the one place the entries get added on upgrade; when it appends at least one line, label the file `skipped (append-only; obsidian settings appended)` in the U5 summary. When both this step and the `.venv/` step fire, join them in one label: `skipped (append-only; .venv/ appended; obsidian settings appended)`.
+**Obsidian folder on upgrade:** projects bootstrapped before TASK-358 track `.obsidian/app.json`, `.obsidian/hotkeys.json` and `.obsidian/snippets/wide-tables.css`, and ignore only some other files of the folder. Obsidian rewrites `app.json` whenever a setting changes, so opening the vault leaves uncommitted changes. When U2 added the `.obsidian/ (local settings)` row, with or without `.devcontainer/`:
+
+1. Run `bash ${CLAUDE_PLUGIN_ROOT}/skills/ralph-init/scripts/docs-project.sh apply .`. It appends `.obsidian/` to `.gitignore` when no line ignores the whole folder yet, and adds `docs_rules=on` to `.claude/task-reviewer.conf` when the file has no `docs_rules` line; an explicit `docs_rules=off` stays. When git ignores that file, it also appends `!.claude/task-reviewer.conf` to `.gitignore`. Old lines for single `.obsidian/` files stay, they are harmless. A second run changes neither file. Relay its output. A `WARN` means git still ignores `.claude/task-reviewer.conf` because of another line (a plain `.claude/`, or `.claude/*` below the re-include line): tell the user to fix `.gitignore` by hand; U2 reports the row until then. When it appended anything to `.gitignore`, label that file `skipped (append-only; obsidian lines appended)` in the U5 summary; when the `.venv/` step above fired too, join them: `skipped (append-only; .venv/ appended; obsidian lines appended)`.
+2. Run `git ls-files .obsidian`. No output means nothing is tracked: label the row `updated` in U5 and stop here. Otherwise an ignore line has no effect on these files until they are untracked. Show the list, and the local task branches from `git branch --list 'task-*'`.
+3. **Warn before asking.** Untracking keeps the files on disk now, but git can still overwrite or delete them later:
+   - **This clone, this upgrade.** `master` tracks the files until the upgrade branch is merged. Checking out `master` overwrites the local files with its version, and the merge then deletes them.
+   - **Other task branches.** A branch that still tracks the files does the same after the merge: checking it out overwrites the local files with its version, and going back to `master` deletes them. Recommend doing this step with no other task branch open.
+   - **Every other clone.** Pulling the commit that untracks the files deletes them there. When one of them has local changes, the pull stops instead: back the folder up, discard those changes with `git checkout -- .obsidian`, then pull.
+
+   Say to copy `.obsidian/` somewhere outside the repository first, here and in every other clone before it pulls, and to copy it back after the merge or pull.
+4. Ask:
+
+   ```
+   git tracks <n> file(s) under .obsidian/. Stop tracking them (git rm -r --cached .obsidian)?
+   They stay on disk now; back up .obsidian/ first, see the warning above. [y/N]
+   ```
+
+5. On **y**: run `git rm -r --cached .obsidian` and label the row `updated (untracked; back up .obsidian/ before merging or pulling)` in U5. The removal is committed on the upgrade branch with the rest of U4. If the command fails, relay its message, never add `-f`, and label the row `failed`. On **N** (default) or an empty answer: leave the index alone and label the row `skipped (tracked, user declined)`. The next upgrade makes the offer again, because U2 re-derives the row from `git ls-files`.
 
 ---
 
@@ -1059,7 +1085,8 @@ Use these labels:
 - **skipped (reason)** — file was excluded from checks, with reason in parentheses
 - **skipped (user)** — user chose to skip this file
 - **`CLAUDE.md (headings sentence)`** — print this row only when U2 added it: **updated**, **skipped (user)** or **failed**, the outcome of the U4 "Headings sentence on upgrade" offer
-- **skipped (append-only; .venv/ appended)** / **skipped (append-only; obsidian settings appended)** — `.gitignore` only: the U4 `.venv/` step or the U4 "Obsidian per-machine settings on upgrade" step appended a missing line; when both fire, join them as `skipped (append-only; .venv/ appended; obsidian settings appended)`.
+- **skipped (append-only; .venv/ appended)** / **skipped (append-only; obsidian lines appended)** — `.gitignore` only: the U4 `.venv/` step or the U4 "Obsidian folder on upgrade" step appended a missing line; when both fire, join them as `skipped (append-only; .venv/ appended; obsidian lines appended)`.
+- **`.obsidian/ (local settings)`** — print this row only when U2 added it: **updated**, **updated (untracked; back up .obsidian/ before merging or pulling)**, **skipped (tracked, user declined)**, **skipped (user)** or **failed**, the outcome of the U4 "Obsidian folder on upgrade" step. When it changed `.claude/task-reviewer.conf`, name the added `docs_rules=on` too.
 - **skipped (assembled; runtime copy patched)** / **skipped (assembled; stale runtime copy, user declined)** / **skipped (assembled; stale runtime copy, patch by hand)** — `.devcontainer/Dockerfile` only: the outcome of the U4 "Stale language-runtime copy on upgrade" offer. A declined or by-hand result means `python3` in the image still cannot start.
 - **skipped (assembled; uv pin patched)** / **skipped (assembled; floating uv copy, user declined)** / **skipped (assembled; floating uv copy, needs devcontainer.json)** — `.devcontainer/Dockerfile` only: the outcome of the U4 "uv version pin on upgrade" offer. The last two mean uv is still unpinned; the next upgrade run offers the patch again.
 - **skipped (assembled; claude arg moved)** / **skipped (assembled; early claude-code arg, user declined)** / **skipped (assembled; early claude-code arg, patch by hand)** — `.devcontainer/Dockerfile` only: the outcome of the U4 "Early Claude Code ARG on upgrade" offer. The last two mean every Claude Code bump still rebuilds the whole image.
