@@ -4,7 +4,7 @@ title: Fix the broken bats tests and run bats in the pre-merge checks and CI
 status: In Progress
 assignee: []
 created_date: '2026-12-29T10:35:49Z'
-updated_date: '2026-12-29T11:05:40Z'
+updated_date: '2026-12-29T11:11:29Z'
 labels: []
 dependencies: []
 priority: high
@@ -36,19 +36,24 @@ The real workflow run can only be seen after a push, which the owner does. Recor
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 In a fresh git clone of the task branch, bats tests/unit reports no 'not ok' line
-- [ ] #2 The parity test still fails when no exact pair is compared (checked once by emptying the registry temporarily, result recorded in the notes)
-- [ ] #3 bats tests/unit tests/integration tests/e2e reports no 'not ok' line
-- [ ] #4 The test 'E2E: Full workflow with mock opencode' asserts that no task file is left in To Do
-- [ ] #5 .github/workflows/test.yml installs uv before the integration step and installs backlog.md@1.57.4
-- [ ] #6 .github/workflows/test.yml runs uv run ruff check . and uv run pytest
-- [ ] #7 A failing bats step in .github/workflows/test.yml does not stop the later test steps from running, and the job still fails
-- [ ] #8 The Test line in the Project-Specific section of CLAUDE.md names both uv run pytest and bats tests/unit tests/integration tests/e2e, and the README Testing section says both run before a merge
-- [ ] #9 uv run ruff check . and uv run pytest pass
+- [x] #1 In a fresh git clone of the task branch, bats tests/unit reports no 'not ok' line
+- [x] #2 The parity test still fails when no exact pair is compared (checked once by emptying the registry temporarily, result recorded in the notes)
+- [x] #3 bats tests/unit tests/integration tests/e2e reports no 'not ok' line
+- [x] #4 The test 'E2E: Full workflow with mock opencode' asserts that no task file is left in To Do
+- [x] #5 .github/workflows/test.yml installs uv before the integration step and installs backlog.md@1.57.4
+- [x] #6 .github/workflows/test.yml runs uv run ruff check . and uv run pytest
+- [x] #7 A failing bats step in .github/workflows/test.yml does not stop the later test steps from running, and the job still fails
+- [x] #8 The Test line in the Project-Specific section of CLAUDE.md names both uv run pytest and bats tests/unit tests/integration tests/e2e, and the README Testing section says both run before a merge
+- [x] #9 uv run ruff check . and uv run pytest pass
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 Plan: derive the parity minimum from the registry; make the e2e backlog mock answer --json from the test repo's task files and assert no To Do is left; workflow: pin backlog.md 1.57.4, install uv, run ruff + bats + pytest with !cancelled() on each check; document both suites in CLAUDE.md Test line and README Testing.
+
+Commit: `20da098` - task-356: fix the broken bats tests and run every suite in the tests workflow
+
+Verified: fresh clone of the branch: bats tests/unit 227 ok, 0 not ok. Working tree: unit 227, integration 55, e2e 6, 0 not ok. ruff clean, pytest 1834 passed, 4 skipped (run as three shards). AC 2: with the registry body emptied in a throwaway clone the parity test fails at '[ "$expected" -gt 0 ]'. The bats, ruff and pytest steps carry if: !cancelled(), so they run after a failed step and the job still fails.
+After the push: the real workflow run has not been seen; the first run of the tests workflow after the push has to be checked by hand.
 <!-- SECTION:NOTES:END -->
